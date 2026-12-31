@@ -1,5 +1,8 @@
 package sekera.core
 
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
 /**
  * One change to a group. Operations are never changed or removed, and the group's state is
  * calculated from all of them.
@@ -20,16 +23,27 @@ public data class Operation(
     val change: Change,
 )
 
+@Serializable
 public sealed interface Change {
+    @Serializable
+    @SerialName("setGroup")
     public data class SetGroup(val name: String, val currency: String) : Change
 
+    @Serializable
+    @SerialName("setMember")
     public data class SetMember(val member: Member) : Change
 
     /** Creates, edits or restores an entry. [basedOn] is the operation that the author saw as the latest. */
+    @Serializable
+    @SerialName("setEntry")
     public data class SetEntry(val entry: Entry, val basedOn: String? = null) : Change
 
+    @Serializable
+    @SerialName("deleteEntry")
     public data class DeleteEntry(val entryId: String, val basedOn: String) : Change
 
     /** Made by a newer version of the app. Kept, but not understood. */
+    @Serializable
+    @SerialName("unknown")
     public data class Unknown(val type: String) : Change
 }

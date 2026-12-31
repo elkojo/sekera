@@ -1,6 +1,9 @@
 package sekera.core
 
+import kotlinx.serialization.Serializable
+
 /** Somebody in the group, with or without the app. A couple can have weight 2. */
+@Serializable
 public data class Member(
     val id: String,
     val name: String,
@@ -21,12 +24,14 @@ public enum class Kind {
 public enum class SplitMode { EQUAL, WEIGHT, EXACT }
 
 /** What one member paid or owes: an amount in smallest units, or a weight. */
+@Serializable
 public data class Part(val member: String, val value: Long)
 
 /**
  * The value of an entry in the group's currency. It is stored with the entry, so that later changes
  * of the exchange rate never move old balances.
  */
+@Serializable
 public data class Conversion(
     /** Code of the group's currency. */
     val to: String,
@@ -40,6 +45,7 @@ public data class Conversion(
     val source: String,
 )
 
+@Serializable
 public data class Entry(
     val id: String,
     val kind: Kind,
@@ -65,7 +71,7 @@ public data class Entry(
     }
 
     /** False for entries that make no sense on their own. Every version of the app must decide the same. */
-    internal fun isWellFormed(): Boolean {
+    public fun isWellFormed(): Boolean {
         if (amount !in 1..MAX_AMOUNT || Currency.of(currency) == null) return false
         if (!paidBy.isWellFormed() || !splitBetween.isWellFormed()) return false
         if (paidBy.sumOf { it.value } != amount) return false

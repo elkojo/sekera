@@ -28,3 +28,22 @@ Pure Kotlin, no I/O. Runs on the JVM (Android app) and JavaScript (web app).
 - Eight deliberate mistakes were put into a copy of the code. The tests caught all of them.
 - Changed from the plan: shares are calculated in millionths of the smallest unit instead of exact fractions, because fractions can grow very large in big groups.
 - `core` uses no library except the Kotlin standard library.
+
+## Phase 2: Android app, offline
+
+- [x] Storage format for operations, database
+- [x] Groups and members: create, edit, inactive members, "this is me", remove from phone
+- [x] Entries: all kinds, several payers, three split types, other currencies
+- [x] Exchange rates by hand, or automatic from frankfurter.dev as an opt-in
+- [x] EUR as the default currency of new groups
+- [x] Balances, suggested payments, mark as paid
+- [x] History, deleted entries, restore
+- [x] Encrypted backup and restore
+- [x] English and Czech
+- [ ] Try it on a real phone with GrapheneOS
+
+### Review
+
+- Tested on an Android 16 emulator without Google services, in flight mode: a whole trip through the real interface, and a backup restored on an emptied app.
+- Not tested: a real phone, Android 8 (the oldest supported version), large text sizes, right-to-left languages.
+- Leaving a half-filled form with "back" discards it without asking.

@@ -2,9 +2,9 @@
 
 A free and open source app for splitting group expenses. It has sharing and notifications, and nobody has to run a server. In Czech, "mít sekeru" (to have an axe) means to owe money.
 
-Revision R04, 2026-12-31. This file must keep the name `CLAUDE.md` so that Claude Code loads it. All other project documents use `_R00`, `_R01`, and so on.
+Revision R06, 2026-12-31. This file must keep the name `CLAUDE.md` so that Claude Code loads it. All other project documents use `_R00`, `_R01`, and so on.
 
-**Status:** Phase 1 (`core`) is done. The relay test of Phase 0 runs until 2027-01-14, see `docs/Relay_Test_R00.md`. Next: Phase 2, and the other Phase 0 tests.
+**Status:** Phases 1 and 2 are done: the Android app works offline on one phone. The relay test of Phase 0 runs until 2027-01-14, see `docs/Relay_Test_R00.md`. Next: Phase 3, and the other Phase 0 tests.
 
 ## Decisions
 
@@ -23,6 +23,8 @@ Chosen by the owner on 2026-12-31. Do not reopen them without a new reason.
 | Repayments | The app only keeps track of the debt balance. Repayments are marked as paid. No payment QR codes and no Lightning payments. |
 | Distribution | Zapstore, direct APK installation, or the web app. Not Google Play. No registration with Google as a developer. |
 | Currencies | Each group has a default currency, for example CZK. Every single entry (expense, income or repayment) can use another one, for example EUR or `SAT` (whole satoshis). |
+| Default currency of a new group | EUR, can be changed while creating the group |
+| Exchange rates | Typed by hand, or fetched automatically if the user turns that on. Off by default. |
 | Licence | GPL-3.0 |
 
 ### Defaults chosen by Claude, not yet confirmed by the owner
@@ -43,7 +45,7 @@ Chosen by the owner on 2026-12-31. Do not reopen them without a new reason.
 - One or more payers. Splits: equal, by weight, exact amounts.
 - Balances, and a "who pays whom" list with few transfers.
 - Change history for every entry, and restore of deleted entries.
-- The entry form starts with the group's default currency, and the user can switch it for that entry. The daily rate is fetched automatically and can be edited by hand.
+- The entry form starts with the group's default currency, and the user can switch it for that entry. The rate is typed by hand, or fetched automatically if the user turned that on. A fetched rate can be edited.
 - Invite by link or QR code.
 - Update files that can be shared through any app.
 - Notifications with a selectable interval, and mute per group.
@@ -110,6 +112,10 @@ Rejected alternatives:
 | Direct phone-to-phone (iroh) | Both phones would probably have to be online together. |
 | Syncthing or Nextcloud folder | Too hard for non-technical friends. |
 
+### Still to do in Phase 3
+
+- Operations have an ID but no signature yet, and the device ID is random instead of a public key. Sign them before anything is shared. Groups made with earlier test versions may be discarded.
+
 ### Identity
 
 - Members are entries in the group. A device claims a member with "This is me". One member can have several devices.
@@ -134,9 +140,10 @@ Rejected alternatives:
 
 - Source: [Frankfurter](https://frankfurter.dev/) v2, for example `https://api.frankfurter.dev/v2/rates?base=BTC&quotes=CZK&date=2026-07-01`. It is open source and needs no key.
 - Checked on 2026-12-31: it returns CZK, EUR, USD and BTC, has past BTC rates, and allows browser requests (CORS).
-- For `SAT`, always ask with `base=BTC` and calculate the inverse ourselves. The service rounds the other direction to 8 decimals.
+- For `SAT`, always ask with `base=BTC` and calculate the inverse ourselves. The service gives only about 5 significant digits in the other direction.
 - Convert `SAT` through BTC. Example: at 1 BTC = 1,130,568 CZK, 100 CZK is about 8,845 SAT.
-- Cache the rates. If the service fails, use the last known rate, mark it as old, and let the user type one.
+- If the service fails, the form keeps the rate last used in the group, says that no rate could be fetched, and lets the user type one.
+- The service is contacted only when the user picks a foreign currency or changes the day, and only if automatic rates are on. A rate typed by hand is never overwritten by a change of the day.
 
 ### Web app
 
@@ -155,7 +162,13 @@ The file format is described in `CLAUDE.local.md`, which is private and not in g
 ## Technology
 
 - Kotlin Multiplatform. Pin all versions in `gradle/libs.versions.toml`.
-- Android: Jetpack Compose, SQLDelight, WorkManager.
+- Android: Jetpack Compose, the built-in SQLite, WorkManager (from Phase 3). The database only stores operations, so no database library is needed.
+- Compose stays at BOM 2026.09.00 until Android SDK 37.1 or newer is installed.
+- Operations are stored as the exact text that was hashed. Never write that text again from a decoded operation, because the ID would change. The format is fixed by a test in `core`.
+- Backup file: AES-256-GCM, key from the password through PBKDF2-HMAC-SHA256 with 600,000 rounds.
+- Android's own backup and phone transfer are switched off, because two phones must never share a device ID.
+- Use `AddButton` for floating buttons. The usual Compose variant hides its text from screen readers.
+- All texts exist in `values` (English) and `values-cs` (Czech). Change both together.
 - Nostr: [Quartz](https://github.com/vitorpamplona/quartz) (MIT), behind our own small interface so that it can be replaced.
   - Maven Central had 2.15.1 as its newest version on 2026-12-31, for Android, JVM, iOS, macOS and Linux, but not for the web.
   - Its README says newer versions, with web support, come through the Magpie Gradle plugin. Decide in Phase 0.
@@ -176,6 +189,9 @@ tools/     Helper scripts, such as the relay test.
 ```
 ./gradlew :core:jvmTest :core:jsNodeTest          # all core tests, on both platforms
 ./gradlew :core:jvmTest --tests '*MoneyTest*'     # one test class
+./gradlew :android:testDebugUnitTest :android:lintDebug
+./gradlew :android:connectedDebugAndroidTest      # needs a phone or emulator set to English and US region
+./gradlew :android:assembleDebug                  # APK in android/build/outputs/apk/debug
 node tools/relay-test/relay-test.mjs check        # which test events do the relays still have?
 ```
 
