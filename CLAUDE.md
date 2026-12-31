@@ -265,7 +265,7 @@ Sync tests use a fake relay that drops, repeats, delays and reorders events. A b
 ## Distribution
 
 - **Zapstore:** follow the owner's Zapstore playbook (see the global notes). The owner does the claim and publish steps. Never ask for keystores, passwords, `nsec` or `.env`.
-- **Every change for the owner is a new version:** raise `versionCode` by 1 and `versionName`, commit, push, then push the tag `vX.Y.Z`. GitHub Actions tests, builds, signs and attaches the APK. The owner then runs `zsp publish`. Fixes raise the last number, new features the middle one.
+- **Every change for the owner is a new version:** raise `versionCode` by 1 and `versionName`, commit, push, then push the tag `vX.Y.Z`. GitHub Actions tests, builds, signs and attaches the APK. `zsp` said that Zapstore now picks up new GitHub releases by itself. Until that is seen to work, the owner runs `zsp publish`. The proof of ownership expires on 2028-12-30. Fixes raise the last number, new features the middle one.
 - Published data must stay readable. From the first published version on, every change of the database or the operation format needs a conversion and a test for it.
 - The release build is shrunk by R8 and holds only 64-bit ARM code. To try it on an emulator: `./gradlew :android:assembleRelease -Pabi=x86_64`. The debug build can hide problems that only shrinking causes.
 - **Direct APK:** the same signed APK file is attached to the GitHub Release, with its SHA-256 checksum. Always use the same signing key, otherwise Android refuses the update.

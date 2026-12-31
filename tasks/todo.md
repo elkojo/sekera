@@ -67,5 +67,6 @@ Pure Kotlin, no I/O. Runs on the JVM (Android app) and JavaScript (web app).
 - [x] Release build tried on an emulator, with backup, reinstall and restore
 - [x] Public repository `elkojo/sekera`
 - [x] Signing key and GitHub secrets (owner)
-- [ ] Tag `v0.1.1`, check the signed APK. `v0.1.0` was never released: a test ran out of time on GitHub.
-- [ ] Claim and publish with `zsp` (owner)
+- [x] Tag `v0.1.1`, check the signed APK. `v0.1.0` was never released: a test ran out of time on GitHub.
+- [x] Claim and publish with `zsp` (owner). Listed on 2026-12-31.
+- [ ] See whether Zapstore picks up the next release by itself
