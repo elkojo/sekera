@@ -2,7 +2,7 @@
 
 A free and open source app for splitting group expenses. It has sharing and notifications, and nobody has to run a server. In Czech, "mít sekeru" (to have an axe) means to owe money.
 
-Revision R08, 2026-12-31. This file must keep the name `CLAUDE.md` so that Claude Code loads it. All other project documents use `_R00`, `_R01`, and so on.
+Revision R09, 2026-12-31. This file must keep the name `CLAUDE.md` so that Claude Code loads it. All other project documents use `_R00`, `_R01`, and so on.
 
 **Status:** Phases 1 to 3 are done: groups can be shared between phones. Phase 3 was tested on two emulators, not yet on real phones. The relay test of Phase 0 runs until 2027-01-14, see `docs/Relay_Test_R00.md`. Early test versions are published on Zapstore, so that the owner can install them easily. Next: try sharing on real phones, then the rest of Phase 4.
 
@@ -179,7 +179,7 @@ The file format is described in `CLAUDE.local.md`, which is private and not in g
 - Operations are stored as the exact text that was hashed. Never write that text again from a decoded operation, because the ID would change. The format is fixed by a test in `core`.
 - Backup file: AES-256-GCM, key from the password through PBKDF2-HMAC-SHA256 with 600,000 rounds.
 - Android's own backup and phone transfer are switched off, because two phones must never share a device ID.
-- The icon is drawn twice: `metadata/icon.svg` (`icon.png` is made from it) and `ic_bill.xml`. Change both together. Themed icons and notifications show only the axe.
+- The icon is drawn twice: `metadata/icon.svg` (`icon.png` is made from it) and `ic_bill.xml`. Change both together. Themed icons show only the axe. `ic_notification.xml` is a simpler axe, made for the status bar.
 - Appearance: system, light or dark, chosen in the settings. The default is system.
 - Use `AddButton` for floating buttons. The usual Compose variant hides its text from screen readers.
 - All texts exist in `values` (English) and `values-cs` (Czech). Change both together.

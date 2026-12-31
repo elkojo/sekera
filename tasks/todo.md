@@ -77,4 +77,11 @@ Pure Kotlin, no I/O. Runs on the JVM (Android app) and JavaScript (web app).
 - [x] Appearance: system, light or dark
 - [x] Tagline under the name: "debt tab", in Czech "kdo má u koho sekeru"
 - [x] Tests and lint pass. The shrunk release build was tried on an emulator (Android 16) in English and Czech.
-- [ ] Zapstore shows 0.2.0
+- [x] Released on GitHub. Zapstore did not show it within 4 minutes.
+
+## Version 0.2.1: icon again
+
+- [x] The axe is larger, turned like the owner's sketch, and cuts between the two halves of the bill
+- [x] Simpler axe for notifications, clear next to the clock
+- [x] Fixed: if Android refused to start instant mode in the background, it stayed off until the app was restarted. Now it starts when the app is opened. Checked on an emulator by blocking the start; there is no automatic test for it.
+- [ ] Zapstore shows 0.2.1, by itself or after `zsp publish`

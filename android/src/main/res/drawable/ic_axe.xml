@@ -2,8 +2,8 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <!-- Chopping: the handle on the diagonal, the blade coming down. -->
-    <group android:pivotX="44.5" android:pivotY="53.5" android:rotation="-45" android:translateX="9.5" android:translateY="3.5">
+    <!-- Chopping: the blade comes down on the right. -->
+    <group android:pivotX="44.5" android:pivotY="53.5" android:rotation="60" android:scaleX="-1" android:translateX="9.5" android:translateY="6.5">
         <path android:fillColor="#E0A96D" android:pathData="M51,30h6v50a3,3 0,0 1,-6 0z" />
         <path android:fillColor="#F4F4F0" android:pathData="M49,33h10v16h-10c-6,0 -11,3 -15,9c-3,-10 -3,-24 0,-34c4,6 9,9 15,9z" />
     </group>

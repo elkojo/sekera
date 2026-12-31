@@ -49,6 +49,12 @@ class SekeraApp : Application() {
 
     fun updateBackground() {
         Background.schedule(this, if (anyShared()) settings.checkInterval else 0)
-        Background.setInstant(this, anyShared() && settings.instant)
+        updateInstant()
+    }
+
+    /** Also called when the app comes to the screen, because Android may have refused the start in the background, for example after an update. */
+    fun updateInstant() {
+        // Before the groups are loaded nobody knows whether one is shared.
+        if (groups.all.value != null) Background.setInstant(this, anyShared() && settings.instant)
     }
 }

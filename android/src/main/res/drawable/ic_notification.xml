@@ -1,7 +1,7 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="66" android:viewportHeight="66">
-    <!-- The axe of ic_axe, without colours. -->
-    <group android:pivotX="44.5" android:pivotY="53.5" android:rotation="-45" android:translateX="-11.5" android:translateY="-17.5">
-        <path android:fillColor="#FFFFFF" android:pathData="M51,30h6v50a3,3 0,0 1,-6 0z" />
-        <path android:fillColor="#FFFFFF" android:pathData="M49,33h10v16h-10c-6,0 -11,3 -15,9c-3,-10 -3,-24 0,-34c4,6 9,9 15,9z" />
+    <!-- A simpler axe than in the app icon: it must stay clear next to the clock. -->
+    <group android:rotation="45" android:scaleX="0.93" android:scaleY="0.93" android:translateX="29" android:translateY="32">
+        <path android:fillColor="#FFFFFF" android:pathData="M-4,-20h8v54a4,4 0,0 1,-8 0z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M-3,-13H6C11,-14 16,-20 18,-27C28,-13 28,5 18,19C16,12 11,6 6,5H-3z" />
     </group>
 </vector>

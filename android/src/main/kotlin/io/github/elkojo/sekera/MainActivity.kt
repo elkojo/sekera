@@ -35,6 +35,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 app.visible = true
+                app.updateInstant()
                 try {
                     app.syncer.live.collect {}
                 } finally {
