@@ -90,6 +90,7 @@ fun GroupListScreen(
         }
     },
     floating = { AddButton(stringResource(R.string.new_group), create) },
+    tagline = stringResource(R.string.tagline),
 ) { padding ->
     if (groups.isEmpty()) Text(stringResource(R.string.no_groups), Modifier.padding(padding).padding(24.dp))
     LazyColumn(contentPadding = padding) {

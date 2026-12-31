@@ -19,9 +19,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -283,14 +280,6 @@ private fun People(members: List<Member>, chosen: String?, extra: String? = null
         for (member in members) FilterChip(member.id == chosen, { choose(member.id) }, { Text(member.name) })
         if (extra != null) FilterChip(false, chooseExtra, { Text(extra) })
     }
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun <T> Choice(options: List<Pair<T, Int>>, chosen: T, choose: (T) -> Unit) = SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-    options.forEachIndexed { index, (value, text) ->
-        SegmentedButton(value == chosen, { choose(value) }, SegmentedButtonDefaults.itemShape(index, options.size), icon = {}) { Text(stringResource(text), maxLines = 1) }
-    }
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

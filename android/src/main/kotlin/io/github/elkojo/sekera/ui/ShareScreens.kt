@@ -17,7 +17,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -72,14 +74,15 @@ import io.github.elkojo.sekera.Notifications
 import io.github.elkojo.sekera.R
 import io.github.elkojo.sekera.SekeraApp
 import io.github.elkojo.sekera.Settings
+import io.github.elkojo.sekera.Theme
+import java.io.File
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import sekera.core.Change
 import sekera.sync.Invite
 import sekera.sync.isRelayAddress
-import java.io.File
-import java.time.LocalDate
 
 /** Explains Sekera to people who do not have it, and opens the app for those who do. */
 private const val INVITE_PAGE = "https://elkojo.github.io/sekera/"
@@ -320,6 +323,12 @@ fun SettingsScreen(app: SekeraApp, back: () -> Unit) {
 
     Screen(stringResource(R.string.settings), back) { padding ->
         Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(16.dp)) {
+            Heading(stringResource(R.string.theme))
+            Choice(listOf(Theme.SYSTEM to R.string.theme_system, Theme.LIGHT to R.string.theme_light, Theme.DARK to R.string.theme_dark), settings.theme) {
+                settings.theme = it
+                app.updateTheme()
+            }
+            Spacer(Modifier.height(16.dp))
             if (!Notifications.allowed(context)) Text(stringResource(R.string.notifications_blocked), color = MaterialTheme.colorScheme.error)
             Heading(stringResource(R.string.check_interval))
             Text(stringResource(R.string.check_interval_help), style = MaterialTheme.typography.bodySmall)

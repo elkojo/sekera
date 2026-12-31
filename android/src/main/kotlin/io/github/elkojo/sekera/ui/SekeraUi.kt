@@ -1,6 +1,10 @@
 package io.github.elkojo.sekera.ui
 
 import android.net.Uri
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.LocalActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -15,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -29,6 +34,7 @@ import io.github.elkojo.sekera.Group
 import io.github.elkojo.sekera.Incoming
 import io.github.elkojo.sekera.R
 import io.github.elkojo.sekera.SekeraApp
+import io.github.elkojo.sekera.Theme
 import io.github.elkojo.sekera.randomId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -49,11 +55,30 @@ private val dark = darkColorScheme(
 )
 
 @Composable
-fun SekeraUi(app: SekeraApp, incoming: MutableStateFlow<Incoming?>) = MaterialTheme(if (isSystemInDarkTheme()) dark else light) {
+private fun SekeraTheme(theme: Theme, content: @Composable () -> Unit) {
+    val useDark = when (theme) {
+        Theme.SYSTEM -> isSystemInDarkTheme()
+        Theme.LIGHT -> false
+        Theme.DARK -> true
+    }
+    val activity = LocalActivity.current as? ComponentActivity
+    // The clock and the buttons of the system must stay readable on our background.
+    LaunchedEffect(useDark) {
+        val none = android.graphics.Color.TRANSPARENT
+        val bars = if (useDark) SystemBarStyle.dark(none) else SystemBarStyle.light(none, none)
+        activity?.enableEdgeToEdge(bars, bars)
+        // Until the interface is drawn, for example after turning the phone.
+        activity?.window?.decorView?.setBackgroundColor((if (useDark) dark else light).background.toArgb())
+    }
+    MaterialTheme(if (useDark) dark else light, content = content)
+}
+
+@Composable
+fun SekeraUi(app: SekeraApp, incoming: MutableStateFlow<Incoming?>) = SekeraTheme(app.settings.theme) {
     val groups = app.groups
     val scope = app.scope
     val loaded by groups.all.collectAsStateWithLifecycle()
-    val all = loaded ?: return@MaterialTheme
+    val all = loaded ?: return@SekeraTheme
     val nav = rememberNavController()
 
     fun change(group: String, vararg changes: Change) {

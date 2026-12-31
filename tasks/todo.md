@@ -70,3 +70,11 @@ Pure Kotlin, no I/O. Runs on the JVM (Android app) and JavaScript (web app).
 - [x] Tag `v0.1.1`, check the signed APK. `v0.1.0` was never released: a test ran out of time on GitHub.
 - [x] Claim and publish with `zsp` (owner). Listed on 2026-12-31.
 - [ ] See whether Zapstore picks up the next release by itself
+
+## Version 0.2.0: icon, appearance, tagline
+
+- [x] New icon: the axe at 45 degrees splits a bill
+- [x] Appearance: system, light or dark
+- [x] Tagline under the name: "debt tab", in Czech "kdo má u koho sekeru"
+- [x] Tests and lint pass. The shrunk release build was tried on an emulator (Android 16) in English and Czech.
+- [ ] Zapstore shows 0.2.0

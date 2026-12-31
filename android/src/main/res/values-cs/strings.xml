@@ -165,4 +165,9 @@
         <item quantity="many">%d hodiny</item>
         <item quantity="other">%d hodin</item>
     </plurals>
+    <string name="tagline">kdo má u koho sekeru</string>
+    <string name="theme">Vzhled</string>
+    <string name="theme_system">Systém</string>
+    <string name="theme_light">Světlý</string>
+    <string name="theme_dark">Tmavý</string>
 </resources>

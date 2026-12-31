@@ -21,6 +21,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -69,12 +72,20 @@ fun Screen(
     actions: @Composable RowScope.() -> Unit = {},
     floating: @Composable () -> Unit = {},
     snackbar: @Composable () -> Unit = {},
+    tagline: String? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) = Scaffold(
     modifier = Modifier.imePadding(),
     topBar = {
         TopAppBar(
-            title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            title = {
+                Column {
+                    Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (tagline != null) {
+                        Text(tagline, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            },
             navigationIcon = {
                 if (back != null) IconButton(back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
             },
@@ -96,6 +107,14 @@ fun AddButton(text: String, click: () -> Unit) = ExtendedFloatingActionButton(cl
 @Composable
 fun Heading(text: String) =
     Text(text, Modifier.padding(top = 16.dp, bottom = 4.dp), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun <T> Choice(options: List<Pair<T, Int>>, chosen: T, choose: (T) -> Unit) = SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+    options.forEachIndexed { index, (value, text) ->
+        SegmentedButton(value == chosen, { choose(value) }, SegmentedButtonDefaults.itemShape(index, options.size), icon = {}) { Text(stringResource(text), maxLines = 1) }
+    }
+}
 
 /** Shows the chosen currency. A tap opens a searchable list, with [first] at the top. */
 @Composable

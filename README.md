@@ -1,6 +1,6 @@
 # Sekera
 
-<img src="metadata/icon.png" width="96" alt="An axe on a green background">
+<img src="metadata/icon.png" width="96" alt="An axe splits a bill">
 
 Split shared expenses with friends: a trip, a flat, a party. Free and open source, without an account and without a server that somebody has to run. In Czech, "mít sekeru" (to have an axe) means to owe money.
 

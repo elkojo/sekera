@@ -1,3 +1,7 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#FFFFFF" android:pathData="M14,3 L20,3 C21,7 20,11 18,13 L13,8.5 L5.5,21 L3.5,19.5 L11.5,7.2 Z" />
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="66" android:viewportHeight="66">
+    <!-- The axe of ic_axe, without colours. -->
+    <group android:pivotX="44.5" android:pivotY="53.5" android:rotation="-45" android:translateX="-11.5" android:translateY="-17.5">
+        <path android:fillColor="#FFFFFF" android:pathData="M51,30h6v50a3,3 0,0 1,-6 0z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M49,33h10v16h-10c-6,0 -11,3 -15,9c-3,-10 -3,-24 0,-34c4,6 9,9 15,9z" />
+    </group>
 </vector>
