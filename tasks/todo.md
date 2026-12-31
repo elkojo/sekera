@@ -1,0 +1,30 @@
+# Sekera: current work
+
+## Phase 0, test 1: relays
+
+- [x] Script that publishes encrypted dummy events and checks them later (`tools/relay-test`)
+- [x] Published on 2026-12-31 to 10 relays
+- [ ] Check now and then: `node tools/relay-test/relay-test.mjs check`
+- [ ] Final check on or after 2027-01-14, then choose the default relays
+
+## Phase 1: core
+
+Pure Kotlin, no I/O. Runs on the JVM (Android app) and JavaScript (web app).
+
+- [x] Gradle project with a pinned wrapper
+- [x] Currencies with fixed decimals, including SAT. Reading and writing amounts.
+- [x] Exchange rates as decimal text, conversion without floating point
+- [x] Splitting an amount by weights without losing a unit
+- [x] Entries (expense, income, repayment) and the rules that reject bad ones
+- [x] Operations and the group state calculated from them, with history and conflicts
+- [x] Balances, rounded once at the end
+- [x] Suggested payments
+- [x] Tests: random data on both platforms
+- [x] Update CLAUDE.md
+
+### Review
+
+- 20 tests on the JVM and 19 on JavaScript pass. The extra one compares our currency table with Java's.
+- Eight deliberate mistakes were put into a copy of the code. The tests caught all of them.
+- Changed from the plan: shares are calculated in millionths of the smallest unit instead of exact fractions, because fractions can grow very large in big groups.
+- `core` uses no library except the Kotlin standard library.

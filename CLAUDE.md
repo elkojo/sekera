@@ -1,0 +1,258 @@
+# Sekera
+
+A free and open source app for splitting group expenses. It has sharing and notifications, and nobody has to run a server. In Czech, "mít sekeru" (to have an axe) means to owe money.
+
+Revision R04, 2026-12-31. This file must keep the name `CLAUDE.md` so that Claude Code loads it. All other project documents use `_R00`, `_R01`, and so on.
+
+**Status:** Phase 1 (`core`) is done. The relay test of Phase 0 runs until 2027-01-14, see `docs/Relay_Test_R00.md`. Next: Phase 2, and the other Phase 0 tests.
+
+## Decisions
+
+Chosen by the owner on 2026-12-31. Do not reopen them without a new reason.
+
+| Topic | Decision |
+|---|---|
+| Name | Sekera |
+| Android app ID | `io.github.elkojo.sekera`. It cannot change after the first release. |
+| Transport | Public Nostr relays, end-to-end encrypted. No server of our own. |
+| Signal, WhatsApp | Used to send invite links and encrypted update files through the Android share sheet. No automatic sync through them. |
+| Platforms | Android first, and it must work fully on GrapheneOS. Then a web app (PWA), for iPhone users and anyone who does not want to install an APK. |
+| Sign-in | None needed. The app creates a key silently and the user types a name. Nostr users can link their profile with Amber. |
+| Notifications | Periodic check, with the interval chosen by each user. Instant delivery is an opt-in. |
+| Extras in v1 | Multiple currencies including satoshi, CSV import and export. No Splitwise import. |
+| Repayments | The app only keeps track of the debt balance. Repayments are marked as paid. No payment QR codes and no Lightning payments. |
+| Distribution | Zapstore, direct APK installation, or the web app. Not Google Play. No registration with Google as a developer. |
+| Currencies | Each group has a default currency, for example CZK. Every single entry (expense, income or repayment) can use another one, for example EUR or `SAT` (whole satoshis). |
+| Licence | GPL-3.0 |
+
+### Defaults chosen by Claude, not yet confirmed by the owner
+
+- Every member can edit and delete every entry. The change history shows who did what.
+- The interface is in English and Czech.
+- A group's default currency cannot be changed after its first entry.
+- Android `minSdk` is 26, the minimum of the Quartz library.
+- The web app comes after the Android v1 release.
+
+## Scope
+
+### Version 1 (Android)
+
+- Groups with a name, currency and members. A member can be just a name, without the app.
+- Default weight per member (a couple counts as 2). Members can be made inactive.
+- Expenses, incomes (negative expenses) and repayments ("mark as paid").
+- One or more payers. Splits: equal, by weight, exact amounts.
+- Balances, and a "who pays whom" list with few transfers.
+- Change history for every entry, and restore of deleted entries.
+- The entry form starts with the group's default currency, and the user can switch it for that entry. The daily rate is fetched automatically and can be edited by hand.
+- Invite by link or QR code.
+- Update files that can be shared through any app.
+- Notifications with a selectable interval, and mute per group.
+- CSV export and import.
+- Encrypted backup to a file.
+
+### Version 2 (web app)
+
+Join a group, see balances, add and edit entries, mark as paid.
+
+### Later, only if asked for
+
+Recurring expenses, receipt photos, categories and statistics, switching debt minimization off, UnifiedPush, Tor.
+
+### Never
+
+Ads, analytics, accounts, making payments, Google Play services or Firebase, a server that we must operate.
+
+## How it works
+
+### Principle
+
+Every phone holds the complete group data. Relays are only a mailbox and may lose anything at any time. The app must be fully usable offline.
+
+### Data: a log of signed operations
+
+A group is a set of immutable operations. The current state is calculated from that set and is never synced itself.
+
+- Each operation has: ID (hash of its content), format version, device key, sequence number per device, Lamport clock, wall-clock time, type, entity ID, payload and signature.
+- An edit is a new operation holding the complete new version of the entry. The highest `(Lamport clock, operation ID)` wins. A delete is also an operation.
+- An edit records which version it was based on, so that conflicting edits can be shown in the history.
+- The result must not depend on the order in which operations arrive. Duplicates must have no effect.
+- Operations of an unknown type or newer version are kept, and the user is told to update the app.
+
+### Money rules
+
+- Amounts are integers in the smallest unit (`Long`). Never use `Float` or `Double` for money.
+- Each currency has its own number of decimals. CZK has 2, JPY has 0, `SAT` has 0.
+- 1 BTC = 100,000,000 SAT. `SAT` is our own code, not an ISO 4217 code.
+- An entry in a foreign currency stores the original amount, the rate (as decimal text), the rate's date and source, and the converted amount. Past balances must never move when rates change.
+- Balances are always calculated in the group's default currency.
+- **Never round the shares of single entries.** Store the total and whole-number weights, calculate shares in millionths of the smallest unit, and round only the final balances (largest remainder, sum stays zero). Shares are rounded to whole units only for display.
+  - Rounding every entry leaves several tiny suggested payments that nobody owes. Rounding once at the end does not.
+- Who pays whom: repeatedly match the largest debtor with the largest creditor. This needs at most n - 1 transfers. The true minimum is NP-hard and not needed.
+- Do not suggest payments of 5 smallest units or less (0.05 CZK, 5 SAT). Treat such a balance as settled.
+
+### Encryption and transport
+
+- Each group has a random 32-byte secret. A Nostr key pair for the group is derived from it with HKDF.
+- Operations are encrypted with NIP-44 and published as events signed by the group key. Phones fetch them by filtering on the group's public key.
+- Inside the encryption, each operation is signed by the device key of its author. Members therefore cannot impersonate each other.
+- Event kind: 78 (NIP-78). Nine of ten tested relays accepted it.
+- Each group stores its own relay list (3 to 5 relays), which members can change.
+- **Repair:** phones keep the original signed events. Gaps in the per-device sequence numbers reveal missing operations, and any member's phone can publish a missing event again unchanged. Use NIP-77 comparison where a relay supports it.
+- **Removing someone's access:** create a new group secret, encrypt it separately to every remaining device, and publish the history again under the new secret. Old invite links stop giving access to new data. The removed person keeps what they already had.
+
+Rejected alternatives:
+
+| Alternative | Reason |
+|---|---|
+| Marmot (MLS group encryption) | Complex, and we want new members to read the full history. Forward secrecy matters little here. |
+| One gift wrap (NIP-59) per member | Multiplies the number of events, and new members would not see the history. |
+| Delta Chat mini app (webxdc) | Everyone would need a supported messenger. |
+| Direct phone-to-phone (iroh) | Both phones would probably have to be online together. |
+| Syncthing or Nextcloud folder | Too hard for non-technical friends. |
+
+### Identity
+
+- Members are entries in the group. A device claims a member with "This is me". One member can have several devices.
+- The device key signs all operations. Amber (NIP-55) signs one statement that links the Nostr profile to the device key, so it is not needed for every expense.
+- The app never asks for, sees or stores an `nsec`.
+- Lost phone: restore the backup file, or have a friend send a new invite and claim the same member again.
+
+### Sharing
+
+- **Invite link:** `https://<static page>/#<data>`, holding the group secret, relays and group name. The part after `#` is not sent to the web host. The same data goes in the QR code.
+- Anyone with the link can read and change the group. The app must say so when sharing it.
+- **Update file:** an encrypted file with the same signed events that go to relays. It is sent with `ACTION_SEND` and opened from Signal, WhatsApp, email or a file manager. Importing it twice must have no effect. This also works as sync when no relay is reachable.
+
+### Notifications
+
+- **Interval:** off, 15 min, 30 min, 1 h, 3 h, 6 h, 12 h or 24 h. The default is 15 min. This uses WorkManager, whose minimum is 15 min. Android may delay checks to save battery, and the settings screen must say so.
+- **Instant (opt-in):** a foreground service of type `specialUse` keeps a relay connection open. Ask for the battery exemption only when the user turns this on.
+- Notify about: a new, changed or deleted entry that affects me, a repayment to me, a new member. Never about my own changes. Imports and first sync give one summary at most.
+- Notifications are created on the phone after decryption. No content goes through a push service.
+
+### Exchange rates
+
+- Source: [Frankfurter](https://frankfurter.dev/) v2, for example `https://api.frankfurter.dev/v2/rates?base=BTC&quotes=CZK&date=2026-07-01`. It is open source and needs no key.
+- Checked on 2026-12-31: it returns CZK, EUR, USD and BTC, has past BTC rates, and allows browser requests (CORS).
+- For `SAT`, always ask with `base=BTC` and calculate the inverse ourselves. The service rounds the other direction to 8 decimals.
+- Convert `SAT` through BTC. Example: at 1 BTC = 1,130,568 CZK, 100 CZK is about 8,845 SAT.
+- Cache the rates. If the service fails, use the last known rate, mark it as old, and let the user type one.
+
+### Web app
+
+- It is mainly for iPhones, and also for friends on Android who do not want to install an APK.
+- It is a static page (such as GitHub Pages) with no server logic. The core is shared through Kotlin/JS.
+- iOS has no periodic background sync, so without push it updates only when opened.
+- Web push works on iOS only after the app is added to the Home Screen and the user has allowed it with a tap.
+- **Idea to test:** the iPhone shares its push address and its own VAPID key inside the encrypted group. A friend's Android phone then sends the push directly to Apple. Browsers may not be able to send it, so iPhone to iPhone may not work.
+- **Trap:** a Home Screen app has separate storage from Safari. If the user joins in Safari and then installs, the group is gone. Guide them to install first and join second.
+- iOS can still delete stored data, so the app must recover from relays and the invite link.
+
+### Import
+
+The file format is described in `CLAUDE.local.md`, which is private and not in git.
+
+## Technology
+
+- Kotlin Multiplatform. Pin all versions in `gradle/libs.versions.toml`.
+- Android: Jetpack Compose, SQLDelight, WorkManager.
+- Nostr: [Quartz](https://github.com/vitorpamplona/quartz) (MIT), behind our own small interface so that it can be replaced.
+  - Maven Central had 2.15.1 as its newest version on 2026-12-31, for Android, JVM, iOS, macOS and Linux, but not for the web.
+  - Its README says newer versions, with web support, come through the Magpie Gradle plugin. Decide in Phase 0.
+- Web interface: a small HTML and TypeScript interface on top of the shared core. Compose for web is still Beta and needs Safari 18.2 or newer. Check again at Phase 5.
+
+```
+core/      Pure Kotlin: operations, state, splits, balances, currencies, CSV (Phase 4). No I/O.
+sync/      Encryption, relays, repair, invite links, update files.
+android/   Interface, database, WorkManager, notifications, share sheet, Amber.
+web/       Web app (Phase 5).
+tools/     Helper scripts, such as the relay test.
+```
+
+`core` must not depend on Nostr, Android or the network.
+
+### Commands
+
+```
+./gradlew :core:jvmTest :core:jsNodeTest          # all core tests, on both platforms
+./gradlew :core:jvmTest --tests '*MoneyTest*'     # one test class
+node tools/relay-test/relay-test.mjs check        # which test events do the relays still have?
+```
+
+`core` is built for the JVM (used by the Android app) and JavaScript (used by the web app). Every core test must pass on both.
+
+## Plan
+
+Finish a phase only when its check passes. Write the detailed plan for each phase in `tasks/todo.md`.
+
+| Phase | Work | Finished when |
+|---|---|---|
+| 0. Prove the risks | Small throwaway tests, listed below | Each test has a written result and this file is updated |
+| 1. Core | Operations, state, splits, balances, currencies | All core tests below pass |
+| 2. Android, offline | Groups, entries, balances, history, backup | A whole trip can be tracked on one phone in flight mode |
+| 3. Sharing | Relays, invites, update files, notifications, removing access | Two phones agree after offline edits and after a relay loses data |
+| 4. Release v1 | Import, export, translations, publishing | Installed from Zapstore and from the APK, on GrapheneOS and on a stock Android phone |
+| 5. Web app | Static web app, push if the test succeeded | An iPhone joins an Android group and both show the same balances |
+
+### Phase 0 tests
+
+1. **Relays:** which public relays accept our events from an unknown key, and do they still have them after 14 days? Choose the default relays from the results.
+2. **Background checks:** do the 15-minute checks and instant mode work on GrapheneOS without Google Play?
+3. **Update files:** do they open correctly from Signal and WhatsApp on Android?
+4. **iPhone push:** can an Android phone send a push directly to an iPhone web app?
+5. **Quartz:** which version and source to use, and does it work on the web?
+
+### Needed from the owner
+
+- A GrapheneOS phone and an iPhone for testing.
+
+## Testing
+
+Core tests use random data and must prove that:
+
+- All balances in a group add up to zero.
+- Exact shares always add up to the total, in every currency including `SAT`.
+- Any order of operations, with duplicates, gives the same state.
+- The suggested transfers settle every balance, except leftovers of 5 smallest units or less, in at most n - 1 steps.
+
+Sync tests use a fake relay that drops, repeats, delays and reorders events. A bug fix starts with a test that fails.
+
+## Security and privacy
+
+- **Private files:** never commit or upload anything listed as private in `.gitignore`. Use only invented data in tests that go into git. Read `CLAUDE.local.md` for the wording rules before every commit.
+- Never log secrets, invite links or decrypted content. Keep secrets out of cloud backups.
+- Treat every incoming event, link, file and CSV as hostile: check size, signature and values before use.
+- Use established cryptography libraries only. Do not write our own.
+- No Google Play services, Firebase or tracking library, including indirect dependencies. Check this in CI.
+- State the limits honestly in the README:
+  - Relays see IP addresses, times, message sizes and a pseudonymous group key.
+  - Anyone who gets the group secret can read all history (NIP-44 has no forward secrecy).
+  - The rate service sees an IP address and which currencies are requested.
+
+## Distribution
+
+- **Zapstore:** follow the owner's Zapstore playbook (see the global notes). The owner does the claim and publish steps. Never ask for keystores, passwords, `nsec` or `.env`.
+- **Direct APK:** the same signed APK file is attached to the GitHub Release, with its SHA-256 checksum. Always use the same signing key, otherwise Android refuses the update.
+- The README explains both ways to install, for people who have never installed an APK.
+- **Google developer verification:** the owner will not register. Google plans to extend verification to all apps on certified Android devices worldwide in 2027. Friends on stock Android will then need a one-time setup with a one-day wait before they can install or update the app.
+  - The README must explain this setup in simple steps and offer the web app as the alternative.
+  - GrapheneOS is probably not affected, but I found no official statement.
+
+## Research notes (2026-12-31)
+
+No existing open source app was found that has sharing, notifications and no server to run.
+
+| Project | Licence | Why it does not fit |
+|---|---|---|
+| [Spliit](https://github.com/spliit-app/spliit) | MIT | Mature, but needs a server and PostgreSQL. Good reference for features. |
+| [SplitPro](https://github.com/oss-apps/split-pro) | See repository | Self-hosted server |
+| [Zplit](https://github.com/AOSSIE-Org/Zplit) | GPL-3.0 | Syncs only between nearby phones (Wi-Fi Direct, Bluetooth, NFC) |
+| [PeerSplit](https://github.com/tanayvk/peersplit) | Fair source | Not open source. Notifications and currencies only planned. |
+| [splostr](https://github.com/chmac/splostr) | AGPL-3.0 | Uses Nostr, no commits since February 2023. Do not copy its code. |
+
+- **Relays:** NIP-59 allows relays not to store wrapped messages, and relay information (NIP-11) has no field for how long data is kept. This is why every phone keeps everything.
+- **Push:** RFC 8030 and RFC 8292 let anyone who has the push address, and the VAPID key if one is set, send a push. The iPhone idea and a later UnifiedPush option rely on this.
+- **GrapheneOS:** its FAQ says that apps without a hard dependency on Google Play services have fully working notifications.
+- **Signal and WhatsApp:** no official way was found for other apps to use personal chats. signal-cli is unofficial and needs its own registered or linked account.
+
+Sources: [NIPs](https://github.com/nostr-protocol/nips), [Marmot](https://github.com/marmot-protocol/marmot), [webxdc](https://webxdc.org/docs/), [iroh bindings](https://github.com/n0-computer/iroh-ffi), [WorkManager minimum](https://developer.android.com/reference/androidx/work/PeriodicWorkRequest), [service types](https://developer.android.com/develop/background-work/services/fgs/service-types), [Android sharing](https://developer.android.com/training/sharing/send), [developer verification](https://developer.android.com/developer-verification), [iOS web push](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/), [iOS storage](https://webkit.org/tracking-prevention/), [Kotlin platform status](https://kotlinlang.org/docs/multiplatform/supported-platforms.html), [UnifiedPush](https://unifiedpush.org/developers/spec/android/), [GrapheneOS FAQ](https://grapheneos.org/faq), [signal-cli](https://github.com/AsamK/signal-cli).

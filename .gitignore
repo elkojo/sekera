@@ -1,0 +1,21 @@
+# Private: real names, amounts and possibly a bank account. Never commit.
+/CLAUDE.local.md
+/core/src/commonTest/kotlin/sekera/core/Trip.kt
+/core/src/commonTest/kotlin/sekera/core/TripTest.kt
+/transactions*
+/qr_platba_*.png
+*.keystore
+*.jks
+.env
+local.properties
+
+# Relay test: throwaway key and raw results
+/tools/relay-test/state.json
+
+# Build output
+.gradle/
+.kotlin/
+build/
+node_modules/
+.idea/
+*.iml
