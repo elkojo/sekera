@@ -4,6 +4,9 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
+/** Far more changes than any group can have. Without a limit, one bad clock could block all later changes. */
+private const val MAX_CLOCK = 1_000_000_000_000
+
 /** Raise this when older versions of the app would misunderstand new operations. */
 private const val FORMAT = 1
 
@@ -33,7 +36,7 @@ public fun operationText(group: String, device: String, sequence: Long, clock: L
  */
 public fun readOperation(id: String, text: String, group: String): Operation? {
     val header = decodeOrNull<Header>(text) ?: return null
-    if (header.group != group || header.sequence < 1 || header.clock < 1) return null
+    if (header.group != group || header.sequence !in 1..MAX_CLOCK || header.clock !in 1..MAX_CLOCK) return null
     val change = if (header.format == FORMAT) decodeOrNull<Body>(text)?.change else null
     return Operation(id, header.device, header.sequence, header.clock, header.time, change ?: Change.Unknown("format ${header.format}"))
 }

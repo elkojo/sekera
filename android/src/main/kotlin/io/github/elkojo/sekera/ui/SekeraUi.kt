@@ -1,12 +1,22 @@
 package io.github.elkojo.sekera.ui
 
+import android.net.Uri
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavType
@@ -16,11 +26,11 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import io.github.elkojo.sekera.EntryForm
 import io.github.elkojo.sekera.Group
-import io.github.elkojo.sekera.Groups
-import io.github.elkojo.sekera.Rates
-import io.github.elkojo.sekera.Settings
+import io.github.elkojo.sekera.Incoming
+import io.github.elkojo.sekera.R
+import io.github.elkojo.sekera.SekeraApp
 import io.github.elkojo.sekera.randomId
-import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import sekera.core.Change
 import sekera.core.Payment
@@ -39,7 +49,9 @@ private val dark = darkColorScheme(
 )
 
 @Composable
-fun SekeraUi(groups: Groups, settings: Settings, rates: Rates, scope: CoroutineScope) = MaterialTheme(if (isSystemInDarkTheme()) dark else light) {
+fun SekeraUi(app: SekeraApp, incoming: MutableStateFlow<Incoming?>) = MaterialTheme(if (isSystemInDarkTheme()) dark else light) {
+    val groups = app.groups
+    val scope = app.scope
     val loaded by groups.all.collectAsStateWithLifecycle()
     val all = loaded ?: return@MaterialTheme
     val nav = rememberNavController()
@@ -48,12 +60,48 @@ fun SekeraUi(groups: Groups, settings: Settings, rates: Rates, scope: CoroutineS
         scope.launch { groups.change(group, changes.toList()) }
     }
 
+    fun remove(group: String) {
+        nav.popBackStack("groups", inclusive = false)
+        scope.launch { groups.remove(group) }
+    }
+
     // A group can disappear while its screen is still closing.
     fun NavBackStackEntry.group(): Group? = all[arguments?.getString("group")]
 
+    val context = LocalContext.current
+    var message by rememberSaveable { mutableStateOf<Int?>(null) }
+    val request by incoming.collectAsStateWithLifecycle()
+    LaunchedEffect(request) {
+        val current = request ?: return@LaunchedEffect
+        incoming.value = null
+        when (current) {
+            is Incoming.OpenGroup -> if (current.group in all) nav.navigate("group/${current.group}") { popUpTo("groups") }
+            is Incoming.Link -> nav.navigate("join?link=${Uri.encode(current.text)}") { popUpTo("groups") }
+            is Incoming.File -> scope.launch {
+                val opened = openFile(context, app, current.uri)
+                message = opened.message
+                if (opened.route != null) nav.navigate(opened.route) { popUpTo("groups") }
+            }
+        }
+    }
+    message?.let {
+        AlertDialog(
+            onDismissRequest = { message = null }, text = { Text(stringResource(it)) },
+            confirmButton = { TextButton({ message = null }) { Text(stringResource(R.string.ok)) } },
+        )
+    }
+
     NavHost(nav, startDestination = "groups") {
         composable("groups") {
-            GroupListScreen(all.values, open = { nav.navigate("group/$it") }, create = { nav.navigate("new") }, backup = { nav.navigate("backup") })
+            GroupListScreen(all.values, open = { nav.navigate("group/$it") }, create = { nav.navigate("new") }, backup = { nav.navigate("backup") }, join = { nav.navigate("join") }, settings = { nav.navigate("settings") })
+        }
+        composable("settings") { SettingsScreen(app, back = nav::popBackStack) }
+        composable("join?link={link}", listOf(navArgument("link") { type = NavType.StringType; defaultValue = "" })) { entry ->
+            JoinScreen(app, entry.arguments?.getString("link").orEmpty(), back = nav::popBackStack, joined = { nav.navigate("group/$it") { popUpTo("groups") } })
+        }
+        composable("group/{group}/share") { entry ->
+            val group = entry.group() ?: return@composable
+            ShareScreen(app, group, back = nav::popBackStack)
         }
         composable("backup") { BackupScreen(groups, scope, back = nav::popBackStack) }
         composable("new") {
@@ -75,6 +123,9 @@ fun SekeraUi(groups: Groups, settings: Settings, rates: Rates, scope: CoroutineS
                 group, back = nav::popBackStack,
                 edit = { nav.navigate("group/${group.id}/edit") },
                 deleted = { nav.navigate("group/${group.id}/deleted") },
+                remove = { remove(group.id) },
+                share = { nav.navigate("group/${group.id}/share") },
+                setMe = { member -> scope.launch { groups.setMe(group.id, member) } },
                 openEntry = { nav.navigate("group/${group.id}/entry?id=$it") },
                 newEntry = { nav.navigate("group/${group.id}/entry") },
                 markPaid = { nav.navigate("group/${group.id}/entry?from=${it.from}&to=${it.to}&amount=${it.amount}") },
@@ -91,10 +142,7 @@ fun SekeraUi(groups: Groups, settings: Settings, rates: Rates, scope: CoroutineS
                     }
                     nav.popBackStack()
                 },
-                remove = {
-                    nav.popBackStack("groups", inclusive = false)
-                    scope.launch { groups.remove(group.id) }
-                },
+                remove = { remove(group.id) },
             )
         }
         composable("group/{group}/deleted") { entry ->
@@ -113,7 +161,7 @@ fun SekeraUi(groups: Groups, settings: Settings, rates: Rates, scope: CoroutineS
             val group = entry.group() ?: return@composable
             val id = entry.arguments?.getString("id")
             EntryScreen(
-                group, isNew = id == null, settings, rates,
+                group, isNew = id == null, app.settings, app.rates,
                 start = {
                     val from = entry.arguments?.getString("from")
                     val existing = group.state.entries[id] ?: group.state.incomplete[id]

@@ -1,17 +1,27 @@
 package io.github.elkojo.sekera
 
+import sekera.sync.SignedOperation
+import java.security.SecureRandom
+import javax.crypto.Cipher
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.PBEKeySpec
+import javax.crypto.spec.SecretKeySpec
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 
 class BackupTest {
-    private val groups = listOf(StoredGroup("g", "a", listOf(StoredOperation("1", "Příliš žluťoučký"))), StoredGroup("h", null, emptyList()))
+    private val groups = listOf(
+        StoredGroup("g", "a", "key 1", listOf(SignedOperation("Příliš žluťoučký", "s")), "Trip", listOf("wss://a", "wss://b")),
+        StoredGroup("h", null, "key 2", emptyList()),
+    )
     private val file = Backup.write(groups, "correct horse")
 
     @Test
     fun readsWhatItWrites() {
-        assertEquals(groups, Backup.read(file, "correct horse"))
+        assertEquals(groups.map { BackupGroup.Signed(it) }, Backup.read(file, "correct horse"))
         assertFalse(file.decodeToString().contains("operations"))
     }
 
@@ -23,5 +33,17 @@ class BackupTest {
             assertFailsWith<Backup.WrongPasswordOrDamaged> { Backup.read(damaged, "correct horse") }
         }
         assertFailsWith<Backup.NotABackup> { Backup.read("hello".toByteArray(), "correct horse") }
+    }
+
+    @Test
+    fun readsBackupsOfTheFirstVersion() {
+        val start = "SEKERA1\n".toByteArray() + ByteArray(28).also(SecureRandom()::nextBytes)
+        val key = SecretKeyFactory.getInstance("PBKDF2withHmacSHA256").generateSecret(PBEKeySpec("correct horse".toCharArray(), start.copyOfRange(8, 24), 600_000, 256)).encoded
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
+            init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, start.copyOfRange(24, 36)))
+            updateAAD(start)
+        }
+        val old = start + cipher.doFinal("""{"groups":[{"id":"g","me":"a","operations":{"1":"text"}}]}""".toByteArray())
+        assertEquals(listOf<BackupGroup>(BackupGroup.Unsigned("g", "a", mapOf("1" to "text"))), Backup.read(old, "correct horse"))
     }
 }

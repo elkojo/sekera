@@ -4,6 +4,9 @@ import android.app.Application
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class SekeraApp : Application() {
@@ -12,10 +15,26 @@ class SekeraApp : Application() {
 
     val groups by lazy { Groups(Store(this)) }
     val settings by lazy { Settings(this) }
+    val syncer by lazy { Syncer(groups, scope, networks(this)) }
     var rates = Rates()
+
+    /** The user sees changes on the screen, so no notifications are needed. */
+    var visible = false
 
     override fun onCreate() {
         super.onCreate()
+        Notifications.createChannels(this)
+        groups.onNews = { group, news -> if (!visible) Notifications.show(this, group, news) }
+        groups.onLocalChange = { if (anyShared()) Background.send(this) }
         scope.launch { groups.load() }
+        // Nothing runs in the background until a group is shared.
+        scope.launch { groups.all.filterNotNull().map { anyShared() }.distinctUntilChanged().collect { updateBackground() } }
+    }
+
+    private fun anyShared() = groups.all.value.orEmpty().values.any { it.shared && !it.lostAccess }
+
+    fun updateBackground() {
+        Background.schedule(this, if (anyShared()) settings.checkInterval else 0)
+        Background.setInstant(this, anyShared() && settings.instant)
     }
 }

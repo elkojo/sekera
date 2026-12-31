@@ -1,0 +1,86 @@
+name: Build and Release APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Validate Gradle wrapper
+        uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - name: Check that the tag matches the app version
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: grep -qF "versionName = \"${VERSION#v}\"" android/build.gradle.kts
+
+      - name: Test
+        run: ./gradlew :core:jvmTest :core:jsNodeTest :sync:jvmTest :android:testDebugUnitTest
+
+      - name: Check that no Google or tracking library slipped in
+        run: |
+          ./gradlew -q :android:dependencies --configuration releaseRuntimeClasspath > deps.txt
+          grep -q okhttp deps.txt
+          ! grep -iE 'com\.google\.(android\.gms|firebase)|crashlytics|sentry|analytics' deps.txt
+
+      - name: Build release APK
+        run: ./gradlew :android:assembleRelease
+
+      - name: Sign and align APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          VERSION: ${{ github.ref_name }}
+        run: |
+          KEYSTORE="$RUNNER_TEMP/keystore.jks"
+          trap 'rm -f "$KEYSTORE"' EXIT
+          echo "$KEYSTORE_BASE64" | base64 -d > "$KEYSTORE"
+
+          TOOLS="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          OUT=android/build/outputs/apk/release
+          SIGNED="$OUT/Sekera-${VERSION}.apk"
+
+          # 16 KB alignment for native libraries, required on phones with 16 KB pages.
+          # Passwords are read from the environment, so they never appear on a command line.
+          "$TOOLS/zipalign" -P 16 -f 4 "$OUT/android-release-unsigned.apk" "$OUT/aligned.apk"
+          "$TOOLS/apksigner" sign \
+            --ks "$KEYSTORE" \
+            --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:STORE_PASSWORD \
+            --key-pass env:KEY_PASSWORD \
+            --out "$SIGNED" \
+            "$OUT/aligned.apk"
+
+          "$TOOLS/zipalign" -c -P 16 4 "$SIGNED"
+          "$TOOLS/apksigner" verify "$SIGNED"
+          cd "$OUT" && sha256sum "Sekera-${VERSION}.apk" > "Sekera-${VERSION}.apk.sha256"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
+        with:
+          files: |
+            android/build/outputs/apk/release/Sekera-*.apk
+            android/build/outputs/apk/release/Sekera-*.apk.sha256
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

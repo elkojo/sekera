@@ -3,6 +3,7 @@ package io.github.elkojo.sekera.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
@@ -26,6 +28,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.RadioButton
@@ -73,16 +76,26 @@ private fun myBalance(group: Group): String {
 }
 
 @Composable
-fun GroupListScreen(groups: Collection<Group>, open: (String) -> Unit, create: () -> Unit, backup: () -> Unit) = Screen(
+fun GroupListScreen(
+    groups: Collection<Group>, open: (String) -> Unit, create: () -> Unit, join: () -> Unit, settings: () -> Unit, backup: () -> Unit,
+) = Screen(
     stringResource(R.string.app_name), back = null,
-    actions = { TextButton(backup) { Text(stringResource(R.string.backup)) } },
+    actions = {
+        var menu by remember { mutableStateOf(false) }
+        TextButton(join) { Text(stringResource(R.string.join_group)) }
+        IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.more)) }
+        DropdownMenu(menu, { menu = false }) {
+            DropdownMenuItem({ Text(stringResource(R.string.settings)) }, { menu = false; settings() })
+            DropdownMenuItem({ Text(stringResource(R.string.backup)) }, { menu = false; backup() })
+        }
+    },
     floating = { AddButton(stringResource(R.string.new_group), create) },
 ) { padding ->
     if (groups.isEmpty()) Text(stringResource(R.string.no_groups), Modifier.padding(padding).padding(24.dp))
     LazyColumn(contentPadding = padding) {
         items(groups.sortedByDescending { it.lastChange }, key = { it.id }) { group ->
             ListItem(
-                headlineContent = { Text(group.state.name) },
+                headlineContent = { Text(group.name) },
                 supportingContent = { Text(myBalance(group)) },
                 modifier = Modifier.clickable { open(group.id) },
             )
@@ -94,17 +107,22 @@ fun GroupListScreen(groups: Collection<Group>, open: (String) -> Unit, create: (
 @Composable
 fun GroupScreen(
     group: Group, back: () -> Unit, edit: () -> Unit, deleted: () -> Unit,
-    openEntry: (String) -> Unit, newEntry: () -> Unit, markPaid: (Payment) -> Unit,
+    share: () -> Unit, remove: () -> Unit, setMe: (String) -> Unit, openEntry: (String) -> Unit, newEntry: () -> Unit, markPaid: (Payment) -> Unit,
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var menu by remember { mutableStateOf(false) }
+    var asking by remember { mutableStateOf(false) }
+    if (asking) RemoveDialog(group.shared, { asking = false }, remove)
     Screen(
-        group.state.name, back,
+        group.name, back,
         actions = {
-            IconButton(edit) { Icon(Icons.Default.Edit, stringResource(R.string.edit_group)) }
+            IconButton(share) { Icon(Icons.Default.Share, stringResource(R.string.share_group)) }
+            if (group.currency != null) IconButton(edit) { Icon(Icons.Default.Edit, stringResource(R.string.edit_group)) }
             IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.more)) }
             DropdownMenu(menu, { menu = false }) {
                 DropdownMenuItem({ Text(stringResource(R.string.deleted_entries)) }, { menu = false; deleted() })
+                // Otherwise this is on the edit screen, which needs the group's data.
+                if (group.currency == null) DropdownMenuItem({ Text(stringResource(R.string.remove_group)) }, { menu = false; asking = true })
             }
         },
         floating = {
@@ -118,10 +136,22 @@ fun GroupScreen(
                 Tab(tab == 0, { tab = 0 }, text = { Text(stringResource(R.string.entries)) })
                 Tab(tab == 1, { tab = 1 }, text = { Text(stringResource(R.string.balances)) })
             }
+            if (group.lostAccess) Warning(stringResource(R.string.lost_access))
+            if (group.currency == null) Text(stringResource(R.string.waiting_for_data), Modifier.padding(24.dp))
+            if (group.shared && group.me == null && group.activeMembers.isNotEmpty()) WhoAreYou(group, setMe)
             if (group.state.needsUpdate) Warning(stringResource(R.string.needs_update))
             if (group.state.incomplete.isNotEmpty()) Warning(stringResource(R.string.incomplete, group.state.incomplete.size))
             if (tab == 0) Entries(group, openEntry) else Balances(group, markPaid)
         }
+    }
+}
+
+@Composable
+private fun WhoAreYou(group: Group, choose: (String) -> Unit) = Column(Modifier.fillMaxWidth().padding(16.dp)) {
+    Text(stringResource(R.string.who_are_you), style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(R.string.who_are_you_help), style = MaterialTheme.typography.bodySmall)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (member in group.activeMembers) OutlinedButton({ choose(member.id) }) { Text(member.name) }
     }
 }
 
@@ -131,7 +161,7 @@ private fun Warning(text: String) = Text(text, Modifier.padding(16.dp, 8.dp), co
 @Composable
 private fun Entries(group: Group, open: (String) -> Unit) {
     val entries = remember(group) { (group.state.entries + group.state.incomplete).values.sortedWith(compareByDescending<Entry> { it.time }.thenBy { it.id }) }
-    if (entries.isEmpty()) Text(stringResource(R.string.no_entries), Modifier.padding(24.dp))
+    if (entries.isEmpty() && group.currency != null) Text(stringResource(R.string.no_entries), Modifier.padding(24.dp))
     LazyColumn(contentPadding = PaddingValues(bottom = 96.dp)) {
         items(entries, key = { it.id }) { entry ->
             EntryItem(group, entry, Modifier.clickable { open(entry.id) })
@@ -196,6 +226,8 @@ private fun Balances(group: Group, markPaid: (Payment) -> Unit) {
     }
 }
 
+private const val MAX_NAME = 100
+
 private data class MemberDraft(val id: String, val name: String = "", val weight: String = "1", val active: Boolean = true)
 
 /** Keeps what was typed when the phone is rotated. */
@@ -245,7 +277,7 @@ fun GroupEditScreen(group: Group?, back: () -> Unit, save: (List<Change>, me: St
     ) { padding ->
         Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(16.dp)) {
             val words = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
-            OutlinedTextField(draft.name, { draft.name = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.group_name)) }, singleLine = true, keyboardOptions = words)
+            OutlinedTextField(draft.name, { draft.name = it.take(MAX_NAME) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.group_name)) }, singleLine = true, keyboardOptions = words)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.group_currency))
                 CurrencyButton(draft.currency, emptyList(), enabled = !currencyFixed) { draft.currency = it }
@@ -257,7 +289,7 @@ fun GroupEditScreen(group: Group?, back: () -> Unit, save: (List<Change>, me: St
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val description = stringResource(R.string.this_is_me, member.name)
                     RadioButton(draft.me == member.id, { draft.me = member.id }, Modifier.semantics { contentDescription = description })
-                    OutlinedTextField(member.name, { update(member.id) { copy(name = it) } }, Modifier.weight(1f), label = { Text(stringResource(R.string.member_name)) }, singleLine = true, keyboardOptions = words)
+                    OutlinedTextField(member.name, { update(member.id) { copy(name = it.take(MAX_NAME)) } }, Modifier.weight(1f), label = { Text(stringResource(R.string.member_name)) }, singleLine = true, keyboardOptions = words)
                     OutlinedTextField(
                         member.weight, { update(member.id) { copy(weight = it) } }, Modifier.padding(start = 8.dp).width(80.dp),
                         label = { Text(stringResource(R.string.weight)) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -274,12 +306,13 @@ fun GroupEditScreen(group: Group?, back: () -> Unit, save: (List<Change>, me: St
             if (remove != null) TextButton({ asking = true }) { Text(stringResource(R.string.remove_group), color = MaterialTheme.colorScheme.error) }
         }
     }
-    if (asking && remove != null) {
-        AlertDialog(
-            onDismissRequest = { asking = false },
-            text = { Text(stringResource(R.string.remove_group_question)) },
-            confirmButton = { TextButton({ asking = false; remove() }) { Text(stringResource(R.string.remove_group)) } },
-            dismissButton = { TextButton({ asking = false }) { Text(stringResource(R.string.cancel)) } },
-        )
-    }
+    if (asking && remove != null) RemoveDialog(group?.shared == true, { asking = false }, remove)
 }
+
+@Composable
+private fun RemoveDialog(shared: Boolean, close: () -> Unit, remove: () -> Unit) = AlertDialog(
+    onDismissRequest = close,
+    text = { Text(stringResource(if (shared) R.string.remove_shared_question else R.string.remove_group_question)) },
+    confirmButton = { TextButton({ close(); remove() }) { Text(stringResource(R.string.remove_group)) } },
+    dismissButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } },
+)

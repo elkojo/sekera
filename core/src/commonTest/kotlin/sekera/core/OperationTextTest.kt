@@ -17,6 +17,10 @@ class OperationTextTest {
             Change.SetEntry(entry, basedOn = "x"),
             Change.SetEntry(entry),
             Change.DeleteEntry("e", "x"),
+            Change.SetPhone("a"),
+            Change.SetPhone(null),
+            Change.SetRelays(listOf("wss://a", "wss://b")),
+            Change.ChangeKey("old", "new", mapOf("phone" to "secret")),
         )
         for (change in changes) {
             assertEquals(Operation("id", "phone", 3, 7, 1000, change), readOperation("id", text(change), "g"))
@@ -44,7 +48,7 @@ class OperationTextTest {
     fun rejectsDamagedTextAndOtherGroups() {
         val valid = text(Change.SetGroup("Hory", "CZK"))
         assertNull(readOperation("id", valid, "other"))
-        for (bad in listOf("", "{}", "null", "[]", valid.dropLast(2), valid.replace("\"clock\":7", "\"clock\":-7"))) {
+        for (bad in listOf("", "{}", "null", "[]", valid.dropLast(2), valid.replace("\"clock\":7", "\"clock\":-7"), valid.replace("\"clock\":7", "\"clock\":${Long.MAX_VALUE}"))) {
             assertNull(readOperation("id", bad, "g"), bad)
         }
     }

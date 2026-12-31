@@ -10,4 +10,17 @@ class Settings(context: Context) {
     var automaticRates: Boolean
         get() = values.getBoolean("automatic_rates", false)
         set(value) = values.edit { putBoolean("automatic_rates", value) }
+
+    /** Minutes between checks for changes. 0 means never. */
+    var checkInterval: Int
+        get() = values.getInt("check_interval", 15)
+        set(value) = values.edit { putInt("check_interval", value) }
+
+    var instant: Boolean
+        get() = values.getBoolean("instant", false)
+        set(value) = values.edit { putBoolean("instant", value) }
+
+    companion object {
+        val INTERVALS = listOf(0, 15, 30, 60, 180, 360, 720, 1440)
+    }
 }

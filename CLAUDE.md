@@ -2,9 +2,9 @@
 
 A free and open source app for splitting group expenses. It has sharing and notifications, and nobody has to run a server. In Czech, "mít sekeru" (to have an axe) means to owe money.
 
-Revision R06, 2026-12-31. This file must keep the name `CLAUDE.md` so that Claude Code loads it. All other project documents use `_R00`, `_R01`, and so on.
+Revision R07, 2026-12-31. This file must keep the name `CLAUDE.md` so that Claude Code loads it. All other project documents use `_R00`, `_R01`, and so on.
 
-**Status:** Phases 1 and 2 are done: the Android app works offline on one phone. The relay test of Phase 0 runs until 2027-01-14, see `docs/Relay_Test_R00.md`. Next: Phase 3, and the other Phase 0 tests.
+**Status:** Phases 1 to 3 are done: groups can be shared between phones. Phase 3 was tested on two emulators, not yet on real phones. The relay test of Phase 0 runs until 2027-01-14, see `docs/Relay_Test_R00.md`. Early test versions are published on Zapstore, so that the owner can install them easily. Next: try sharing on real phones, then the rest of Phase 4.
 
 ## Decisions
 
@@ -112,20 +112,32 @@ Rejected alternatives:
 | Direct phone-to-phone (iroh) | Both phones would probably have to be online together. |
 | Syncthing or Nextcloud folder | Too hard for non-technical friends. |
 
-### Still to do in Phase 3
+### How sharing is built
 
-- Operations have an ID but no signature yet, and the device ID is random instead of a public key. Sign them before anything is shared. Groups made with earlier test versions may be discarded.
+- `sync` holds the protocol and knows nothing about Android. `Syncer` in the app runs it.
+- One event carries as many operations as fit into 20,000 bytes. A relay sees neither how many there are nor who wrote them.
+- Normal sync reads everything from 2 days before the newest known event, because clocks and relays can be slow. Once a week, or when numbers are missing, it compares everything and sends what the relay lost.
+- A phone moves to a new group secret only after a relay has the announcement under the old secret. Otherwise the others could never follow.
+- Removing access needs a connection. If two people do it within the same seconds, the group can split. Then one of them needs a new invite.
+- An invite never replaces a secret that still works. It could be old, or a trick by somebody who was removed.
+- A phone announces itself after joining. Without that it would be left out of the next secret.
+- When the relay list changes, the previous list is used as well, because others may not know yet.
+- While the app is open, or in instant mode, it listens on all relays. Android tells it when there is a network again.
+- Nothing runs in the background until a group is shared.
+- Default relays: nos.lol, relay.primal.net, offchain.pub, nostr.mom. Review after the relay test ends.
+- The first app version stored unsigned operations. `signAgain` converts them, also from old backups. Remove it before v1.0.0.
 
 ### Identity
 
 - Members are entries in the group. A device claims a member with "This is me". One member can have several devices.
 - The device key signs all operations. Amber (NIP-55) signs one statement that links the Nostr profile to the device key, so it is not needed for every expense.
 - The app never asks for, sees or stores an `nsec`.
-- Lost phone: restore the backup file, or have a friend send a new invite and claim the same member again.
+- Lost phone: restore the backup file, or have a friend send a new invite and claim the same member again. The backup holds the group secrets but not the device key, because two phones must never sign as the same one.
+- Linking a Nostr profile with Amber is not built yet.
 
 ### Sharing
 
-- **Invite link:** `https://<static page>/#<data>`, holding the group secret, relays and group name. The part after `#` is not sent to the web host. The same data goes in the QR code.
+- **Invite link:** `https://elkojo.github.io/sekera/#<data>`, holding the group secret, relays and group name. The part after `#` is not sent to the web host. The same data goes in the QR code. The page is `web/invite/index.html`. **It is not published yet**, so links only work by pasting them into the app or scanning the QR code. The page opens the app through `sekera://join#<data>`.
 - Anyone with the link can read and change the group. The app must say so when sharing it.
 - **Update file:** an encrypted file with the same signed events that go to relays. It is sent with `ACTION_SEND` and opened from Signal, WhatsApp, email or a file manager. Importing it twice must have no effect. This also works as sync when no relay is reachable.
 
@@ -171,7 +183,9 @@ The file format is described in `CLAUDE.local.md`, which is private and not in g
 - All texts exist in `values` (English) and `values-cs` (Czech). Change both together.
 - Nostr: [Quartz](https://github.com/vitorpamplona/quartz) (MIT), behind our own small interface so that it can be replaced.
   - Maven Central had 2.15.1 as its newest version on 2026-12-31, for Android, JVM, iOS, macOS and Linux, but not for the web.
-  - Its README says newer versions, with web support, come through the Magpie Gradle plugin. Decide in Phase 0.
+  - The app uses 2.15.1 from Maven Central. Web support must be decided in Phase 5.
+  - Its Android variant needs native code, so tests that use keys or signatures run in `sync` or on a phone, not in the Android unit tests.
+- QR codes: ZXing, no Google services. Connections: OkHttp.
 - Web interface: a small HTML and TypeScript interface on top of the shared core. Compose for web is still Beta and needs Safari 18.2 or newer. Check again at Phase 5.
 
 ```
@@ -179,6 +193,7 @@ core/      Pure Kotlin: operations, state, splits, balances, currencies, CSV (Ph
 sync/      Encryption, relays, repair, invite links, update files.
 android/   Interface, database, WorkManager, notifications, share sheet, Amber.
 web/       Web app (Phase 5).
+           `web/invite` is the page behind invite links.
 tools/     Helper scripts, such as the relay test.
 ```
 
@@ -189,6 +204,8 @@ tools/     Helper scripts, such as the relay test.
 ```
 ./gradlew :core:jvmTest :core:jsNodeTest          # all core tests, on both platforms
 ./gradlew :core:jvmTest --tests '*MoneyTest*'     # one test class
+./gradlew :sync:jvmTest                           # sync tests with fake relays
+LIVE_RELAY=wss://nos.lol ./gradlew :sync:jvmTest --rerun   # the same, plus one test on a real relay
 ./gradlew :android:testDebugUnitTest :android:lintDebug
 ./gradlew :android:connectedDebugAndroidTest      # needs a phone or emulator set to English and US region
 ./gradlew :android:assembleDebug                  # APK in android/build/outputs/apk/debug
@@ -248,6 +265,9 @@ Sync tests use a fake relay that drops, repeats, delays and reorders events. A b
 ## Distribution
 
 - **Zapstore:** follow the owner's Zapstore playbook (see the global notes). The owner does the claim and publish steps. Never ask for keystores, passwords, `nsec` or `.env`.
+- **Every change for the owner is a new version:** raise `versionCode` by 1 and `versionName`, commit, push, then push the tag `vX.Y.Z`. GitHub Actions tests, builds, signs and attaches the APK. The owner then runs `zsp publish`. Fixes raise the last number, new features the middle one.
+- Published data must stay readable. From the first published version on, every change of the database or the operation format needs a conversion and a test for it.
+- The release build is shrunk by R8 and holds only 64-bit ARM code. To try it on an emulator: `./gradlew :android:assembleRelease -Pabi=x86_64`. The debug build can hide problems that only shrinking causes.
 - **Direct APK:** the same signed APK file is attached to the GitHub Release, with its SHA-256 checksum. Always use the same signing key, otherwise Android refuses the update.
 - The README explains both ways to install, for people who have never installed an APK.
 - **Google developer verification:** the owner will not register. Google plans to extend verification to all apps on certified Android devices worldwide in 2027. Friends on stock Android will then need a one-time setup with a one-day wait before they can install or update the app.

@@ -1,0 +1,29 @@
+repository: https://github.com/elkojo/sekera
+match: 'Sekera-v.*\.apk$'
+name: Sekera
+license: GPL-3.0-only
+summary: Split shared expenses with friends. No account, no server, end-to-end encrypted.
+description: |
+    Sekera keeps track of who paid what on a trip, in a flat or at a party, and who owes whom. In Czech, "mít sekeru" (to have an axe) means to owe money.
+
+    **Early test version.** Make a backup now and then.
+
+    - Works fully offline. Every phone keeps the whole group.
+    - Share a group with a QR code or a link. Changes travel end-to-end encrypted through public Nostr relays, or as a file through any messenger.
+    - No account and no sign-in. No ads, no tracking, no Google services.
+    - Every entry can use its own currency, including satoshis. Exchange rates by hand, or fetched if you turn that on.
+    - Equal, weighted or exact splits, several payers, incomes, repayments, full change history.
+    - Notifications when friends change something. You choose how often to check, or turn on instant mode.
+    - Encrypted backup to a file.
+    - English and Czech.
+
+    Sekera only keeps track of debts. It never moves money.
+tags:
+    - expenses
+    - finance
+    - bitcoin
+    - nostr
+    - offline
+    - privacy
+icon: metadata/icon.png
+metadata_sources: [github]

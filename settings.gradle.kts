@@ -14,4 +14,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "sekera"
-include(":core", ":android")
+include(":core", ":sync", ":android")

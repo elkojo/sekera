@@ -42,6 +42,29 @@ public sealed interface Change {
     @SerialName("deleteEntry")
     public data class DeleteEntry(val entryId: String, val basedOn: String) : Change
 
+    /** The device that made this operation belongs to [member]. Null if its user has not said who they are. */
+    @Serializable
+    @SerialName("setPhone")
+    public data class SetPhone(val member: String?) : Change
+
+    /** The relays through which the group is shared from now on. */
+    @Serializable
+    @SerialName("setRelays")
+    public data class SetRelays(val relays: List<String>) : Change
+
+    /**
+     * Moves the group from the key pair with public key [previous] to a new one. Devices that are not
+     * in [secrets] lose access to everything that comes later.
+     */
+    @Serializable
+    @SerialName("changeKey")
+    public data class ChangeKey(
+        val previous: String,
+        val next: String,
+        /** The new secret key for each remaining device, encrypted for that device by the author. */
+        val secrets: Map<String, String>,
+    ) : Change
+
     /** Made by a newer version of the app. Kept, but not understood. */
     @Serializable
     @SerialName("unknown")

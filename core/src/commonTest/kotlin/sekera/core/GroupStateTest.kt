@@ -105,6 +105,22 @@ class GroupStateTest {
     }
 
     @Test
+    fun remembersPhonesAndRelays() {
+        val state = groupStateOf(
+            listOf(
+                operation(1, Change.SetPhone("a"), device = "phone 1"),
+                operation(2, Change.SetRelays(listOf("x")), device = "phone 2"),
+                operation(3, Change.SetRelays(listOf("y")), device = "phone 2"),
+                operation(4, Change.SetRelays(listOf("y")), device = "phone 1"),
+                operation(5, Change.SetPhone("b"), device = "phone 1"),
+            ),
+        )
+        assertEquals(mapOf("phone 1" to "b", "phone 2" to null), state.devices)
+        assertEquals(listOf("y"), state.relays)
+        assertEquals(listOf("x"), state.formerRelays)
+    }
+
+    @Test
     fun changesFromNewerVersionsAskForAnUpdate() {
         assertFalse(groupWith(expense()).needsUpdate)
         assertTrue(groupStateOf(listOf(operation(1, Change.Unknown("photo")))).needsUpdate)

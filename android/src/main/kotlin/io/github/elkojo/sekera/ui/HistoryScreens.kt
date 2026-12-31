@@ -29,7 +29,7 @@ fun HistoryScreen(group: Group, id: String, back: () -> Unit, restore: (Entry, l
                 else -> R.string.was_changed
             }
             Column(Modifier.padding(vertical = 8.dp)) {
-                Text("${stringResource(what)} · ${displayDateTime(version.time)}", Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.primary)
+                Text(listOfNotNull(stringResource(what), group.authorOf(version.device), displayDateTime(version.time)).joinToString(" · "), Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.primary)
                 if (version.conflict) Text(stringResource(R.string.conflict), Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error)
                 if (entry != null) EntryItem(group, entry)
                 if (entry != null && entry != versions.last().entry) {

@@ -5,22 +5,24 @@ import sekera.core.Change
 import sekera.core.Currency
 import sekera.core.Kind
 import sekera.core.Member
-import sekera.core.Operation
 import sekera.core.Part
 import sekera.core.Payment
 import sekera.core.SplitMode
+import sekera.core.operationText
+import sekera.sync.SignedOperation
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class EntryFormTest {
-    private fun group(vararg extra: Change, weightOfB: Long = 1) = Group(
-        "g", "a",
-        (listOf(
+    private fun group(vararg extra: Change, weightOfB: Long = 1): Group {
+        val changes = listOf(
             Change.SetGroup("Group", "CZK"), Change.SetMember(Member("a", "Anna")),
             Change.SetMember(Member("b", "Bob", weightOfB)), Change.SetMember(Member("c", "Cyril")),
-        ) + extra).mapIndexed { i, change -> Operation("op$i", "phone", i + 1L, i + 1L, 0, change) },
-    )
+        ) + extra
+        val operations = changes.mapIndexed { i, change -> SignedOperation(operationText("g", "phone", i + 1L, i + 1L, 0, change), "") }
+        return Group(StoredGroup("g", "a", "1".repeat(64), operations), "phone")
+    }
 
     private val eur = Currency.of("EUR")!!
 
@@ -84,9 +86,10 @@ class EntryFormTest {
         )
         for (form in forms) {
             val entry = form.toEntry()!!
-            val edited = EntryForm.edit(group(Change.SetEntry(entry)), entry)
+            val group = group(Change.SetEntry(entry))
+            val edited = EntryForm.edit(group, entry)
             assertEquals(entry, edited.toEntry())
-            assertEquals("op4", edited.basedOn)
+            assertEquals(group.operations.last().id, edited.basedOn)
         }
         assertNull(start.basedOn)
     }

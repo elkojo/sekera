@@ -22,6 +22,12 @@ public data class GroupState(
     val incomplete: Map<String, Entry>,
     /** All versions of every entry, oldest first. Includes deleted entries. */
     val history: Map<String, List<Version>>,
+    /** Every device that ever changed something, with the member it belongs to, if known. */
+    val devices: Map<String, String?>,
+    /** Empty until somebody shares the group. */
+    val relays: List<String>,
+    /** The list before [relays]. Members who have not heard of the new list still use it. */
+    val formerRelays: List<String>,
     /** Some changes were made by a newer version of the app. */
     val needsUpdate: Boolean,
 )
@@ -34,6 +40,9 @@ public fun groupStateOf(operations: Iterable<Operation>): GroupState {
     var name = ""
     var currency: Currency? = null
     var needsUpdate = false
+    var relays = emptyList<String>()
+    var formerRelays = emptyList<String>()
+    val devices = mutableMapOf<String, String?>()
     val members = mutableMapOf<String, Member>()
     val history = mutableMapOf<String, MutableList<Version>>()
 
@@ -44,6 +53,7 @@ public fun groupStateOf(operations: Iterable<Operation>): GroupState {
     }
 
     for (operation in operations.distinctBy { it.id }.sortedWith(compareBy({ it.clock }, { it.id }))) {
+        if (operation.device !in devices) devices[operation.device] = null
         when (val change = operation.change) {
             is Change.SetGroup -> {
                 name = change.name
@@ -54,6 +64,12 @@ public fun groupStateOf(operations: Iterable<Operation>): GroupState {
             is Change.SetEntry ->
                 if (change.entry.isWellFormed()) addVersion(operation, change.entry.id, change.entry, change.basedOn)
             is Change.DeleteEntry -> addVersion(operation, change.entryId, null, change.basedOn)
+            is Change.SetPhone -> devices[operation.device] = change.member
+            is Change.SetRelays -> if (change.relays != relays) {
+                formerRelays = relays
+                relays = change.relays
+            }
+            is Change.ChangeKey -> Unit // handled by the sync layer
             is Change.Unknown -> needsUpdate = true
         }
     }
@@ -63,5 +79,5 @@ public fun groupStateOf(operations: Iterable<Operation>): GroupState {
         val valueIn = entry.conversion?.to ?: entry.currency
         valueIn == currency?.code && (entry.paidBy + entry.splitBetween).all { it.member in members }
     }
-    return GroupState(name, currency, members, complete.toMap(), incomplete.toMap(), history, needsUpdate)
+    return GroupState(name, currency, members, complete.toMap(), incomplete.toMap(), history, devices, relays, formerRelays, needsUpdate)
 }

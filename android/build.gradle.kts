@@ -17,6 +17,22 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Zapstore takes one APK for 64-bit ARM. Use -Pabi=x86_64 to try a release build on an emulator.
+            ndk { abiFilters += providers.gradleProperty("abi").getOrElse("arm64-v8a") }
+        }
+    }
+
+    // A block that only Google can read. Nobody else can check what is in it.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
     buildFeatures {
         compose = true
     }
@@ -32,7 +48,10 @@ android {
 }
 
 dependencies {
-    implementation(project(":core"))
+    implementation(project(":sync"))
+    implementation(libs.work)
+    implementation(libs.zxing)
+    implementation(libs.zxing.android)
     implementation(libs.serialization.json)
     implementation(platform(libs.compose.bom))
     implementation(libs.activity.compose)

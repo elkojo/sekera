@@ -47,3 +47,25 @@ Pure Kotlin, no I/O. Runs on the JVM (Android app) and JavaScript (web app).
 - Tested on an Android 16 emulator without Google services, in flight mode: a whole trip through the real interface, and a backup restored on an emptied app.
 - Not tested: a real phone, Android 8 (the oldest supported version), large text sizes, right-to-left languages.
 - Leaving a half-filled form with "back" discards it without asking.
+
+## Phase 3: sharing
+
+- [x] Every operation is signed by its phone. Old groups and old backups are converted.
+- [x] `sync` module: encryption, relays, repair, invites, update files, new group secret
+- [x] Share screen: QR code, invite link, phones with access, update file, relays, mute
+- [x] Join by QR code, link or pasted text, then "Who are you?"
+- [x] Notifications, check interval, instant mode, start after a reboot
+- [x] History shows who made a change
+- [x] Page behind the invite link (`web/invite`)
+- [ ] Publish that page (needs the owner's GitHub repository)
+- [ ] Real phones: GrapheneOS, camera, battery use, files from Signal and WhatsApp
+- [ ] Link a Nostr profile with Amber
+
+## First test version on Zapstore (v0.1.0)
+
+- [x] README, licence, icon, `zapstore.yaml`, release workflow
+- [x] Release build tried on an emulator, with backup, reinstall and restore
+- [x] Public repository `elkojo/sekera`
+- [ ] Signing key and GitHub secrets (owner)
+- [ ] Tag `v0.1.0`, check the signed APK
+- [ ] Claim and publish with `zsp` (owner)

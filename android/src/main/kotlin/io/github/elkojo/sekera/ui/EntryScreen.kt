@@ -160,7 +160,7 @@ fun EntryScreen(
                 AutomaticRates(holder)
             }
             OutlinedTextField(
-                form.note, { set { copy(note = it) } }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.note)) },
+                form.note, { set { copy(note = it.take(500)) } }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.note)) },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             )
             DateButton(form.time, holder::chooseTime)
