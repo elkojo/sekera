@@ -57,7 +57,7 @@ Pure Kotlin, no I/O. Runs on the JVM (Android app) and JavaScript (web app).
 - [x] Notifications, check interval, instant mode, start after a reboot
 - [x] History shows who made a change
 - [x] Page behind the invite link (`web/invite`)
-- [ ] Publish that page (needs the owner's GitHub repository)
+- [x] Publish that page
 - [ ] Real phones: GrapheneOS, camera, battery use, files from Signal and WhatsApp
 - [ ] Link a Nostr profile with Amber
 

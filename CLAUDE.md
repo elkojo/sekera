@@ -137,7 +137,7 @@ Rejected alternatives:
 
 ### Sharing
 
-- **Invite link:** `https://elkojo.github.io/sekera/#<data>`, holding the group secret, relays and group name. The part after `#` is not sent to the web host. The same data goes in the QR code. The page is `web/invite/index.html`. **It is not published yet**, so links only work by pasting them into the app or scanning the QR code. The page opens the app through `sekera://join#<data>`.
+- **Invite link:** `https://elkojo.github.io/sekera/#<data>`, holding the group secret, relays and group name. The part after `#` is not sent to the web host. The same data goes in the QR code. The page is `web/invite/index.html`. GitHub Actions publishes it after every change on `main`. The page opens the app through `sekera://join#<data>`.
 - Anyone with the link can read and change the group. The app must say so when sharing it.
 - **Update file:** an encrypted file with the same signed events that go to relays. It is sent with `ACTION_SEND` and opened from Signal, WhatsApp, email or a file manager. Importing it twice must have no effect. This also works as sync when no relay is reachable.
 
