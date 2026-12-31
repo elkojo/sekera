@@ -61,11 +61,11 @@ Pure Kotlin, no I/O. Runs on the JVM (Android app) and JavaScript (web app).
 - [ ] Real phones: GrapheneOS, camera, battery use, files from Signal and WhatsApp
 - [ ] Link a Nostr profile with Amber
 
-## First test version on Zapstore (v0.1.0)
+## First test version on Zapstore (v0.1.1)
 
 - [x] README, licence, icon, `zapstore.yaml`, release workflow
 - [x] Release build tried on an emulator, with backup, reinstall and restore
 - [x] Public repository `elkojo/sekera`
-- [ ] Signing key and GitHub secrets (owner)
-- [ ] Tag `v0.1.0`, check the signed APK
+- [x] Signing key and GitHub secrets (owner)
+- [ ] Tag `v0.1.1`, check the signed APK. `v0.1.0` was never released: a test ran out of time on GitHub.
 - [ ] Claim and publish with `zsp` (owner)
