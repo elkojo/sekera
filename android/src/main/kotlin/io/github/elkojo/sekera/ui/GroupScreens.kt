@@ -32,6 +32,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -78,6 +80,7 @@ private fun myBalance(group: Group): String {
 @Composable
 fun GroupListScreen(
     groups: Collection<Group>, open: (String) -> Unit, create: () -> Unit, join: () -> Unit, settings: () -> Unit, backup: () -> Unit,
+    check: (suspend () -> Int)?, messages: SnackbarHostState = remember { SnackbarHostState() },
 ) = Screen(
     stringResource(R.string.app_name), back = null,
     actions = {
@@ -90,17 +93,20 @@ fun GroupListScreen(
         }
     },
     floating = { AddButton(stringResource(R.string.new_group), create) },
+    snackbar = { SnackbarHost(messages) },
     tagline = stringResource(R.string.tagline),
 ) { padding ->
     if (groups.isEmpty()) Text(stringResource(R.string.no_groups), Modifier.padding(padding).padding(24.dp))
-    LazyColumn(contentPadding = padding) {
-        items(groups.sortedByDescending { it.lastChange }, key = { it.id }) { group ->
-            ListItem(
-                headlineContent = { Text(group.name) },
-                supportingContent = { Text(myBalance(group)) },
-                modifier = Modifier.clickable { open(group.id) },
-            )
-            HorizontalDivider()
+    PullToCheck(check, messages, Modifier.padding(top = padding.calculateTopPadding()).fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
+            items(groups.sortedByDescending { it.lastChange }, key = { it.id }) { group ->
+                ListItem(
+                    headlineContent = { Text(group.name) },
+                    supportingContent = { Text(myBalance(group)) },
+                    modifier = Modifier.clickable { open(group.id) },
+                )
+                HorizontalDivider()
+            }
         }
     }
 }
@@ -108,8 +114,10 @@ fun GroupListScreen(
 @Composable
 fun GroupScreen(
     group: Group, back: () -> Unit, edit: () -> Unit, deleted: () -> Unit,
-    share: () -> Unit, remove: () -> Unit, setMe: (String) -> Unit, openEntry: (String) -> Unit, newEntry: () -> Unit, markPaid: (Payment) -> Unit,
+    share: () -> Unit, remove: () -> Unit, setMe: (List<Change>, String) -> Unit,
+    openEntry: (String) -> Unit, newEntry: () -> Unit, markPaid: (Payment) -> Unit, check: (suspend () -> Int)?,
 ) {
+    val messages = remember { SnackbarHostState() }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var menu by remember { mutableStateOf(false) }
     var asking by remember { mutableStateOf(false) }
@@ -131,30 +139,67 @@ fun GroupScreen(
                 AddButton(stringResource(R.string.add_entry), newEntry)
             }
         },
+        snackbar = { SnackbarHost(messages) },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             PrimaryTabRow(tab) {
                 Tab(tab == 0, { tab = 0 }, text = { Text(stringResource(R.string.entries)) })
                 Tab(tab == 1, { tab = 1 }, text = { Text(stringResource(R.string.balances)) })
             }
-            if (group.lostAccess) Warning(stringResource(R.string.lost_access))
-            if (group.currency == null) Text(stringResource(R.string.waiting_for_data), Modifier.padding(24.dp))
-            if (group.shared && group.me == null && group.activeMembers.isNotEmpty()) WhoAreYou(group, setMe)
-            if (group.state.needsUpdate) Warning(stringResource(R.string.needs_update))
-            if (group.state.incomplete.isNotEmpty()) Warning(stringResource(R.string.incomplete, group.state.incomplete.size))
-            if (tab == 0) Entries(group, openEntry) else Balances(group, markPaid)
+            PullToCheck(check, messages, Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxSize()) {
+                    if (group.lostAccess) Warning(stringResource(R.string.lost_access))
+                    if (group.currency == null) Text(stringResource(R.string.waiting_for_data), Modifier.padding(24.dp))
+                    if (group.mustSayWho) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text(stringResource(R.string.who_are_you), style = MaterialTheme.typography.titleMedium)
+                            WhoAreYou(group, setMe)
+                        }
+                    }
+                    if (group.state.needsUpdate) Warning(stringResource(R.string.needs_update))
+                    if (group.state.incomplete.isNotEmpty()) Warning(stringResource(R.string.incomplete, group.state.incomplete.size))
+                    if (tab == 0) Entries(group, openEntry) else Balances(group, markPaid)
+                }
+            }
         }
     }
 }
 
+/** [choose] gets the member, and the change that adds it if it is new. */
 @Composable
-private fun WhoAreYou(group: Group, choose: (String) -> Unit) = Column(Modifier.fillMaxWidth().padding(16.dp)) {
-    Text(stringResource(R.string.who_are_you), style = MaterialTheme.typography.titleMedium)
+private fun WhoAreYou(group: Group, choose: (List<Change>, String) -> Unit) = Column(Modifier.fillMaxWidth()) {
+    var typing by rememberSaveable { mutableStateOf(false) }
+    var name by rememberSaveable { mutableStateOf("") }
     Text(stringResource(R.string.who_are_you_help), style = MaterialTheme.typography.bodySmall)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (member in group.activeMembers) OutlinedButton({ choose(member.id) }) { Text(member.name) }
+        for (member in group.activeMembers) OutlinedButton({ choose(emptyList(), member.id) }) { Text(member.name) }
+        TextButton({ typing = !typing }) { Text(stringResource(R.string.not_in_list)) }
+    }
+    if (!typing) return@Column
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        OutlinedTextField(
+            name, { name = it.take(MAX_NAME) }, Modifier.weight(1f), label = { Text(stringResource(R.string.member_name)) }, singleLine = true,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        )
+        TextButton(
+            {
+                // Somebody who overlooked their name in the list must not appear twice.
+                val known = group.activeMembers.find { it.name.equals(name.trim(), ignoreCase = true) }
+                val member = known ?: Member(randomId(), name.trim())
+                choose(if (known == null) listOf(Change.SetMember(member)) else emptyList(), member.id)
+            },
+            enabled = name.isNotBlank(),
+        ) { Text(stringResource(R.string.ok)) }
     }
 }
+
+@Composable
+fun WhoAreYouDialog(group: Group, close: () -> Unit, choose: (List<Change>, String) -> Unit) = AlertDialog(
+    onDismissRequest = close,
+    title = { Text(stringResource(R.string.who_are_you)) },
+    text = { Column(Modifier.verticalScroll(rememberScrollState())) { WhoAreYou(group, choose) } },
+    confirmButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } },
+)
 
 @Composable
 private fun Warning(text: String) = Text(text, Modifier.padding(16.dp, 8.dp), color = MaterialTheme.colorScheme.error)

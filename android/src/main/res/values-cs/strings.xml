@@ -70,8 +70,8 @@
     <string name="problem_weights">Váhy musí být celá čísla od 1 do 1000.</string>
     <string name="problem_exact_total">Podíly musí dát dohromady celek.</string>
     <string name="backup">Záloha</string>
-    <string name="backup_help">Uloží všechny skupiny do jednoho zašifrovaného souboru. Heslo si uschovejte: bez něj soubor nikdo neotevře.</string>
-    <string name="password">Heslo (alespoň %1$d znaků)</string>
+    <string name="backup_help">Uloží všechny skupiny do jednoho souboru. S heslem bude soubor zašifrovaný. Heslo může být jakékoli. Dobře si ho uschovejte: bez něj soubor nikdo neotevře.</string>
+    <string name="password">Heslo (nepovinné)</string>
     <string name="create_backup">Vytvořit zálohu</string>
     <string name="restore_backup">Obnovit ze souboru</string>
     <string name="restore_help">Přidá skupiny ze souboru. Nic v telefonu se nesmaže.</string>
@@ -123,7 +123,7 @@
     <string name="join">Přidat se ke skupině</string>
     <string name="file_unreadable">Soubor se nepodařilo přečíst.</string>
     <string name="file_not_for_me">Tento soubor nepatří k žádné z vašich skupin. Nejdřív si řekněte o odkaz s pozvánkou.</string>
-    <string name="file_is_backup">Tohle je záloha Sekery. Chcete-li ji obnovit, zadejte zde její heslo, klepněte na Obnovit ze souboru a znovu ji vyberte.</string>
+    <string name="file_is_backup">Tohle je záloha Sekery. Chcete-li ji obnovit, zadejte zde její heslo, pokud nějaké má, klepněte na Obnovit ze souboru a znovu ji vyberte.</string>
     <string name="file_added">Změny ze souboru byly přidány.</string>
     <string name="ok">OK</string>
     <string name="settings">Nastavení</string>
@@ -170,4 +170,25 @@
     <string name="theme_system">Systém</string>
     <string name="theme_light">Světlý</string>
     <string name="theme_dark">Tmavý</string>
+    <string name="not_in_list">Nejsem v seznamu</string>
+    <string name="up_to_date">Vše je aktuální.</string>
+    <string name="text_size">Velikost textu</string>
+    <string name="percent">%1$d %%</string>
+    <string name="notifications">Změny od přátel</string>
+    <string name="rates">Kurzy měn</string>
+    <string name="updates">Aktualizace aplikace</string>
+    <string name="update_interval">Hledat novou verzi</string>
+    <string name="every_day">1 den</string>
+    <string name="every_week">1 týden</string>
+    <string name="every_month">1 měsíc</string>
+    <string name="update_help">Hodí se, pokud jste Sekeru nainstalovali ze souboru APK. Se Zapstore to nepotřebujete. Na začátku je to vypnuté, protože každá kontrola se spojí s GitHubem, který tak uvidí vaši IP adresu. Bez vašeho souhlasu se nic nenainstaluje.</string>
+    <string name="check_now">Zkontrolovat</string>
+    <string name="installed_version">Nainstalovaná verze: %1$s</string>
+    <string name="newest_installed">Máte nejnovější verzi.</string>
+    <string name="update_available">Je k dispozici verze %1$s</string>
+    <string name="update_tap">Klepnutím ji nainstalujete v nastavení.</string>
+    <string name="update_install">Stáhnout a nainstalovat</string>
+    <string name="update_failed">GitHub není dostupný nebo se stahování nepovedlo. Zkuste to později.</string>
+    <string name="backup_needs_password">Tato záloha má heslo. Nejdřív ho zadejte.</string>
+    <string name="backup_open">Bez hesla si každý, kdo soubor získá, přečte všechny vaše skupiny a ty sdílené může i měnit.</string>
 </resources>

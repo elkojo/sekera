@@ -1,7 +1,12 @@
 package io.github.elkojo.sekera.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,12 +15,18 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -24,19 +35,28 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.elkojo.sekera.R
+import kotlinx.coroutines.launch
 import sekera.core.Currency
 import java.math.BigDecimal
 import java.text.NumberFormat
@@ -78,11 +98,17 @@ fun Screen(
     modifier = Modifier.imePadding(),
     topBar = {
         TopAppBar(
+            // Two lines need more height when the text is large.
+            expandedHeight = if (tagline == null) TopAppBarDefaults.TopAppBarExpandedHeight else with(LocalDensity.current) { maxOf(64.dp, 56.sp.toDp()) },
             title = {
                 Column {
                     Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (tagline != null) {
-                        Text(tagline, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+                        // Gets smaller where there is no room for it, such as in Czech with large text.
+                        Text(
+                            tagline, color = MaterialTheme.colorScheme.onSurfaceVariant, autoSize = TextAutoSize.StepBased(10.sp, 16.sp, 0.5.sp),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge,
+                        )
                     }
                 }
             },
@@ -108,12 +134,69 @@ fun AddButton(text: String, click: () -> Unit) = ExtendedFloatingActionButton(cl
 fun Heading(text: String) =
     Text(text, Modifier.padding(top = 16.dp, bottom = 4.dp), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
 
+/** One of a few options, side by side. If a text is too long for that, each button gets the width it needs. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun <T> Choice(options: List<Pair<T, Int>>, chosen: T, choose: (T) -> Unit) = SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-    options.forEachIndexed { index, (value, text) ->
-        SegmentedButton(value == chosen, { choose(value) }, SegmentedButtonDefaults.itemShape(index, options.size), icon = {}) { Text(stringResource(text), maxLines = 1) }
+fun <T> Choice(options: List<Pair<T, Int>>, chosen: T, choose: (T) -> Unit) = BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val texts = options.map { (_, text) -> stringResource(text) }
+    val measurer = rememberTextMeasurer()
+    val widest = texts.maxOf { measurer.measure(it, MaterialTheme.typography.labelLarge, maxLines = 1).size.width }
+    val room = with(LocalDensity.current) { (maxWidth / options.size - 26.dp).toPx() } // without the padding and border of a button
+    if (widest <= room) {
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            options.forEachIndexed { index, (value, _) ->
+                SegmentedButton(value == chosen, { choose(value) }, SegmentedButtonDefaults.itemShape(index, options.size), icon = {}) { Text(texts[index], maxLines = 1) }
+            }
+        }
+    } else {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            options.forEachIndexed { index, (value, _) -> FilterChip(value == chosen, { choose(value) }, { Text(texts[index]) }) }
+        }
     }
+}
+
+/** One of many options. Shows only the chosen one until it is tapped. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun <T> ComboBox(label: String, options: List<Pair<T, String>>, chosen: T, choose: (T) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(open, { open = it }, Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp)) {
+        OutlinedTextField(
+            options.find { it.first == chosen }?.second.orEmpty(), {}, Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+            readOnly = true, singleLine = true, label = { Text(label) }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) },
+        )
+        ExposedDropdownMenu(open, { open = false }) {
+            for ((value, text) in options) DropdownMenuItem({ Text(text) }, { open = false; choose(value) })
+        }
+    }
+}
+
+/** Pulling the content down runs [check], which returns the message to show. Null if there is nothing to check. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PullToCheck(check: (suspend () -> Int)?, messages: SnackbarHostState, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+    if (check == null) {
+        Box(modifier, content = content)
+        return
+    }
+    val scope = rememberCoroutineScope()
+    val resources = LocalResources.current
+    var busy by remember { mutableStateOf(false) }
+    PullToRefreshBox(
+        busy,
+        {
+            if (!busy) scope.launch {
+                busy = true
+                val message = try {
+                    check()
+                } finally {
+                    busy = false
+                }
+                messages.showSnackbar(resources.getString(message))
+            }
+        },
+        modifier, content = content,
+    )
 }
 
 /** Shows the chosen currency. A tap opens a searchable list, with [first] at the top. */

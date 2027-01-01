@@ -19,6 +19,7 @@ class SekeraApp : Application() {
     val settings by lazy { Settings(this) }
     val syncer by lazy { Syncer(groups, scope, networks(this)) }
     var rates = Rates()
+    val updates by lazy { Updates(this, settings) }
 
     /** The user sees changes on the screen, so no notifications are needed. */
     var visible = false
@@ -30,6 +31,7 @@ class SekeraApp : Application() {
         groups.onNews = { group, news -> if (!visible) Notifications.show(this, group, news) }
         groups.onLocalChange = { if (anyShared()) Background.send(this) }
         scope.launch { groups.load() }
+        scope.launch { updates.removeOldDownloads() }
         // Nothing runs in the background until a group is shared.
         scope.launch { groups.all.filterNotNull().map { anyShared() }.distinctUntilChanged().collect { updateBackground() } }
     }

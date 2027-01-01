@@ -21,8 +21,10 @@ import sekera.core.Kind
 object Notifications {
     const val SERVICE_ID = 1
     private const val NEWS_ID = 2
+    private const val UPDATE_ID = 3
     private const val NEWS = "news"
     private const val SERVICE = "service"
+    private const val UPDATES = "updates"
 
     /** More than this at once becomes one summary. */
     private const val MOST = 4
@@ -31,13 +33,28 @@ object Notifications {
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(NEWS, context.getString(R.string.channel_news), NotificationManager.IMPORTANCE_DEFAULT))
         manager.createNotificationChannel(NotificationChannel(SERVICE, context.getString(R.string.channel_service), NotificationManager.IMPORTANCE_MIN))
+        manager.createNotificationChannel(NotificationChannel(UPDATES, context.getString(R.string.updates), NotificationManager.IMPORTANCE_LOW))
     }
 
     fun allowed(context: Context): Boolean = NotificationManagerCompat.from(context).areNotificationsEnabled()
 
+    private fun permitted(context: Context) =
+        Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+    @SuppressLint("MissingPermission") // checked first
+    fun showUpdate(context: Context, version: String) {
+        if (!permitted(context)) return
+        val intent = Intent(context, MainActivity::class.java).putExtra(MainActivity.SETTINGS, true)
+        val open = PendingIntent.getActivity(context, UPDATE_ID, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val notification = NotificationCompat.Builder(context, UPDATES).setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(context.getString(R.string.update_available, version)).setContentText(context.getString(R.string.update_tap))
+            .setAutoCancel(true).setContentIntent(open).build()
+        NotificationManagerCompat.from(context).notify(UPDATE_ID, notification)
+    }
+
     @SuppressLint("MissingPermission") // checked first
     fun show(context: Context, group: Group, news: List<News>) {
-        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        if (!permitted(context)) return
         val texts = if (news.size > MOST) {
             listOf("summary" to context.resources.getQuantityString(R.plurals.news_many, news.size, news.size))
         } else {

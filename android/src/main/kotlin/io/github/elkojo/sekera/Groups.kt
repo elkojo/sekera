@@ -50,6 +50,9 @@ class Group(stored: StoredGroup, val device: String) {
     val lostAccess = operations.any { it.change.let { c -> c is Change.ChangeKey && c.previous == publicKey && device !in c.secrets } } &&
         operations.none { it.change.let { c -> c is Change.ChangeKey && c.previous == publicKey && device in c.secrets } }
 
+    /** The user of this phone has to say who they are before changing anything. Otherwise the others would not know who it was. */
+    val mustSayWho get() = shared && !lostAccess && currency != null && me == null
+
     fun nameOf(member: String) = state.members[member]?.name ?: "?"
 
     /** Null if the user of that phone has not said who they are. */
@@ -74,25 +77,28 @@ class Groups(private val store: Store, private val io: CoroutineDispatcher = Dis
 
     suspend fun load() = write { }
 
-    /** Records [changes] as new operations. Creates the group if it does not exist yet. */
+    /**
+     * Records [changes] as new operations. Creates the group if it does not exist yet. [me] is the member who uses
+     * this phone, if that is new. It is recorded together with the changes, so that the others never see them without a name.
+     */
     suspend fun change(group: String, changes: List<Change>, me: String? = null) {
-        write { record(group, me) { changes } }
+        write {
+            if (me != null) store.setMe(group, me)
+            record(group, me) { changes }
+        }
         onLocalChange()
     }
 
     private fun record(id: String, me: String? = null, announce: Boolean = false, changes: (Group?) -> List<Change>) {
         val group = current.value?.get(id)
-        val user = if (group == null) me else group.me
+        val user = me ?: group?.me
         // Tell the others whose phone this is, once the members exist.
         val phone = listOf(Change.SetPhone(user)).filter { announce || user != group?.state?.devices?.get(group.device) }
         val operations = SignedOperation.create(id, group?.operations.orEmpty(), changes(group) + phone, store.deviceKey, System.currentTimeMillis())
         store.add(listOf(StoredGroup(id, user, group?.key ?: Nostr.newSecretKey(), operations)))
     }
 
-    suspend fun setMe(group: String, member: String?) {
-        write { store.setMe(group, member) }
-        change(group, emptyList())
-    }
+    suspend fun setMe(group: String, member: String) = change(group, emptyList(), member)
 
     suspend fun setMuted(group: String, muted: Boolean) = write { store.setMuted(group, muted) }
 

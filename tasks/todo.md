@@ -85,3 +85,25 @@ Pure Kotlin, no I/O. Runs on the JVM (Android app) and JavaScript (web app).
 - [x] Simpler axe for notifications, clear next to the clock
 - [x] Fixed: if Android refused to start instant mode in the background, it stayed off until the app was restarted. Now it starts when the app is opened. Checked on an emulator by blocking the start; there is no automatic test for it.
 - [ ] Zapstore shows 0.2.1, by itself or after `zsp publish`
+
+## Version 0.3.0: the owner's list of 2027-01-01
+
+Decided by the owner: must say who they are before the first change, combo box for the interval, text size 85 to 150% in 5 steps, updates installed from within the app.
+
+- [x] 1. Notification icon: larger and heavier axe
+- [x] 2. "Somebody added": a phone that joined has to choose its member before it changes anything, with "I am not in the list"
+- [x] 3. Larger tagline
+- [x] 4. "Check for changes" as a combo box
+- [x] 5. Pull down to check now, in the group list and in a group
+- [x] 6. Text size, and repair the three-part buttons that cut off long words
+- [x] 7. App updates, off by default: never, 1 day, 1 week, 1 month, and "Check now"
+- [x] 8. Backup without a password, or with any password
+- [x] Tests, lint, release build on an emulator in English and Czech
+- [ ] On real phones: status bar icon, update from 0.3.0 to the next version from within the app
+
+### Review
+
+- Cause of "Somebody added": the creator of a group is linked to a member at once, but whoever joins had to tap "Who are you?" and could ignore it. Two phone tests failed before the change and pass now.
+- The old icon was as wide as others, but thin. The new one has about 40% more ink.
+- Tried from 80% to 200% font size: only the three-part buttons broke.
+- The update was tried with a build called 0.2.0, which found and downloaded the real 0.2.1 from GitHub. Android then refused it only because the emulator is not an ARM phone. The very last step is therefore untested.

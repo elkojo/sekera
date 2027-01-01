@@ -14,14 +14,15 @@ Split shared expenses with friends: a trip, a flat, a party. Free and open sourc
 - Sharing with a QR code or a link. Everybody can add and change entries, and the history shows who did what.
 - Works offline. Every phone keeps the whole group.
 - Notifications, checked every 15 minutes to 24 hours as you choose, or at once in instant mode.
-- Encrypted backup to a file.
+- Backup to a file, encrypted if you choose a password.
+- Light and dark appearance, and adjustable text size.
 - English and Czech. Android 8 or newer, on a 64-bit phone. No Google services needed.
 
 ## Install
 
 **With Zapstore:** install [Zapstore](https://zapstore.dev), search for Sekera and tap Install. Updates come the same way.
 
-**Without Zapstore:** open the [latest release](https://github.com/elkojo/sekera/releases/latest) on your phone and download the file that ends in `.apk`. Open it. Android asks once whether your browser may install apps. Allow it and tap Install.
+**Without Zapstore:** open the [latest release](https://github.com/elkojo/sekera/releases/latest) on your phone and download the file that ends in `.apk`. Open it. Android asks once whether your browser may install apps. Allow it and tap Install. Later versions can be installed from within Sekera: Settings, App updates. You can check by hand, or let Sekera check every day, week or month.
 
 Google plans to block apps of unregistered developers on most Android phones in 2027, unless you go through a one-time setup. This app's developer is not registered.
 
@@ -39,6 +40,8 @@ Changes are encrypted on your phone and left on public [Nostr](https://nostr.com
 - Anyone who has the invite can read and change the group. You can remove a phone's access, but it keeps what it already has.
 - If the group's secret leaks, all its earlier messages on the relays can be read as well.
 - Automatic exchange rates are off at first. If you turn them on, [frankfurter.dev](https://frankfurter.dev) sees your IP address, the currencies and the day, but no amounts.
+- Checks for a new version are off at first. Every check contacts GitHub, which sees your IP address.
+- A backup without a password can be read by anyone who gets the file. It also gives access to your shared groups.
 - Nobody outside the project has checked the security yet.
 
 ## Build it yourself

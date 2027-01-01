@@ -2,7 +2,7 @@
 
 A free and open source app for splitting group expenses. It has sharing and notifications, and nobody has to run a server. In Czech, "mít sekeru" (to have an axe) means to owe money.
 
-Revision R09, 2026-12-31. This file must keep the name `CLAUDE.md` so that Claude Code loads it. All other project documents use `_R00`, `_R01`, and so on.
+Revision R10, 2027-01-01. This file must keep the name `CLAUDE.md` so that Claude Code loads it. All other project documents use `_R00`, `_R01`, and so on.
 
 **Status:** Phases 1 to 3 are done: groups can be shared between phones. Phase 3 was tested on two emulators, not yet on real phones. The relay test of Phase 0 runs until 2027-01-14, see `docs/Relay_Test_R00.md`. Early test versions are published on Zapstore, so that the owner can install them easily. Next: try sharing on real phones, then the rest of Phase 4.
 
@@ -26,6 +26,10 @@ Chosen by the owner on 2026-12-31. Do not reopen them without a new reason.
 | Default currency of a new group | EUR, can be changed while creating the group |
 | Exchange rates | Typed by hand, or fetched automatically if the user turns that on. Off by default. |
 | Licence | GPL-3.0 |
+| Who made a change | Somebody who joined must say who they are before changing anything |
+| Text size | 85, 100, 115, 130 or 150 %, multiplied with the Android font size |
+| App updates | For people without Zapstore: check never (default), every day, week or month, or on demand. Downloads and installs from within the app. |
+| Backup password | Optional, and of any length |
 
 ### Defaults chosen by Claude, not yet confirmed by the owner
 
@@ -50,7 +54,8 @@ Chosen by the owner on 2026-12-31. Do not reopen them without a new reason.
 - Update files that can be shared through any app.
 - Notifications with a selectable interval, and mute per group.
 - CSV export and import.
-- Encrypted backup to a file.
+- Backup to a file, encrypted if the user types a password.
+- Check for changes on demand by pulling the list down.
 
 ### Version 2 (web app)
 
@@ -123,13 +128,13 @@ Rejected alternatives:
 - A phone announces itself after joining. Without that it would be left out of the next secret.
 - When the relay list changes, the previous list is used as well, because others may not know yet.
 - While the app is open, or in instant mode, it listens on all relays. Android tells it when there is a network again.
-- Nothing runs in the background until a group is shared.
+- Nothing runs in the background until a group is shared, except the check for a new app version if the user turned it on.
 - Default relays: nos.lol, relay.primal.net, offchain.pub, nostr.mom. Review after the relay test ends.
 - The first app version stored unsigned operations. `signAgain` converts them, also from old backups. Remove it before v1.0.0.
 
 ### Identity
 
-- Members are entries in the group. A device claims a member with "This is me". One member can have several devices.
+- Members are entries in the group. A device claims a member with "This is me". One member can have several devices. Whoever creates a group is linked at once. Whoever joins is asked before the first change, otherwise the others would read "Somebody added". The claim is stored together with the change.
 - The device key signs all operations. Amber (NIP-55) signs one statement that links the Nostr profile to the device key, so it is not needed for every expense.
 - The app never asks for, sees or stores an `nsec`.
 - Lost phone: restore the backup file, or have a friend send a new invite and claim the same member again. The backup holds the group secrets but not the device key, because two phones must never sign as the same one.
@@ -177,7 +182,9 @@ The file format is described in `CLAUDE.local.md`, which is private and not in g
 - Android: Jetpack Compose, the built-in SQLite, WorkManager (from Phase 3). The database only stores operations, so no database library is needed.
 - Compose stays at BOM 2026.09.00 until Android SDK 37.1 or newer is installed.
 - Operations are stored as the exact text that was hashed. Never write that text again from a decoded operation, because the ID would change. The format is fixed by a test in `core`.
-- Backup file: AES-256-GCM, key from the password through PBKDF2-HMAC-SHA256 with 600,000 rounds.
+- Backup file with a password: AES-256-GCM, key from the password through PBKDF2-HMAC-SHA256 with 600,000 rounds. Without a password: plain text, and the screen says what that means.
+- The text size is set in `MainActivity.attachBaseContext`, because a Compose setting would not reach dialogs and menus.
+- `Choice` turns into separate chips when a text does not fit. Use it instead of segmented buttons.
 - Android's own backup and phone transfer are switched off, because two phones must never share a device ID.
 - The icon is drawn twice: `metadata/icon.svg` (`icon.png` is made from it) and `ic_bill.xml`. Change both together. Themed icons show only the axe. `ic_notification.xml` is a simpler axe, made for the status bar.
 - Appearance: system, light or dark, chosen in the settings. The default is system.
@@ -263,6 +270,7 @@ Sync tests use a fake relay that drops, repeats, delays and reorders events. A b
   - Relays see IP addresses, times, message sizes and a pseudonymous group key.
   - Anyone who gets the group secret can read all history (NIP-44 has no forward secrecy).
   - The rate service sees an IP address and which currencies are requested.
+  - GitHub sees an IP address when the app checks for a new version.
 
 ## Distribution
 
@@ -271,6 +279,7 @@ Sync tests use a fake relay that drops, repeats, delays and reorders events. A b
 - Published data must stay readable. From the first published version on, every change of the database or the operation format needs a conversion and a test for it.
 - The release build is shrunk by R8 and holds only 64-bit ARM code. To try it on an emulator: `./gradlew :android:assembleRelease -Pabi=x86_64`. The debug build can hide problems that only shrinking causes.
 - **Direct APK:** the same signed APK file is attached to the GitHub Release, with its SHA-256 checksum. Always use the same signing key, otherwise Android refuses the update.
+- **Updates from within the app:** the app reads the version from the address that `releases/latest` forwards to, then downloads `Sekera-vX.Y.Z.apk` and its `.sha256`. Keep these file names, otherwise older versions cannot update. The checksum only finds broken downloads. The protection is Android's check of the signing key.
 - The README explains both ways to install, for people who have never installed an APK.
 - **Google developer verification:** the owner will not register. Google plans to extend verification to all apps on certified Android devices worldwide in 2027. Friends on stock Android will then need a one-time setup with a one-day wait before they can install or update the app.
   - The README must explain this setup in simple steps and offer the web app as the alternative.

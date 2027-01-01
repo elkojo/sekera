@@ -13,6 +13,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
@@ -60,6 +61,8 @@ fun BackupScreen(groups: Groups, scope: CoroutineScope, back: () -> Unit) {
                 throw e
             } catch (_: Backup.WrongPasswordOrDamaged) {
                 R.string.backup_wrong
+            } catch (_: Backup.NeedsPassword) {
+                R.string.backup_needs_password
             } catch (_: Backup.NotABackup) {
                 R.string.backup_not
             } catch (_: Exception) {
@@ -89,13 +92,14 @@ fun BackupScreen(groups: Groups, scope: CoroutineScope, back: () -> Unit) {
 
     Screen(stringResource(R.string.backup), back, snackbar = { SnackbarHost(messages) }) { padding ->
         Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(12.dp)) {
-            val ready = password.length >= Backup.MIN_PASSWORD && !busy
+            val ready = !busy
             Text(stringResource(R.string.backup_help))
             OutlinedTextField(
                 password, { password = it }, Modifier.fillMaxWidth(), singleLine = true,
-                label = { Text(stringResource(R.string.password, Backup.MIN_PASSWORD)) },
+                label = { Text(stringResource(R.string.password)) },
                 visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             )
+            if (password.isEmpty()) Text(stringResource(R.string.backup_open), style = MaterialTheme.typography.bodySmall)
             Button({ create.launch("sekera-${LocalDate.now()}.backup") }, Modifier.fillMaxWidth(), ready) { Text(stringResource(R.string.create_backup)) }
             Text(stringResource(R.string.restore_help))
             OutlinedButton({ open.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), ready) { Text(stringResource(R.string.restore_backup)) }

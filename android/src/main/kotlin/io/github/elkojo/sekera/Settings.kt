@@ -35,7 +35,34 @@ class Settings(context: Context) {
             values.edit { putString("theme", value.name) }
         }
 
+    /** In percent of the text size chosen in Android. */
+    var textSize: Int
+        get() = values.getInt("text_size", 100)
+        set(value) = values.edit { putInt("text_size", value) }
+
+    /** Days between checks for a new version of the app. 0 means never: off until the user turns it on, because it contacts GitHub. */
+    var updateInterval: Int
+        get() = values.getInt("update_interval", 0)
+        set(value) = values.edit { putInt("update_interval", value) }
+
+    private var currentNewest by mutableStateOf(values.getString("newest_version", null))
+
+    /** The newest version at the last check, which may be the installed one. */
+    var newestVersion: String?
+        get() = currentNewest
+        set(value) {
+            currentNewest = value
+            values.edit { putString("newest_version", value) }
+        }
+
+    /** The version that the user was last notified about. */
+    var announcedVersion: String?
+        get() = values.getString("announced_version", null)
+        set(value) = values.edit { putString("announced_version", value) }
+
     companion object {
         val INTERVALS = listOf(0, 15, 30, 60, 180, 360, 720, 1440)
+        val TEXT_SIZES = listOf(85, 100, 115, 130, 150)
+        val UPDATE_INTERVALS = listOf(0, 1, 7, 30)
     }
 }

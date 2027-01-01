@@ -4,6 +4,7 @@
 /core/src/commonTest/kotlin/sekera/core/TripTest.kt
 /transactions*
 /qr_platba_*.png
+/Screenshot*
 *.keystore
 *.jks
 .env

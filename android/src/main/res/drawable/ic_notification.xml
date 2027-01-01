@@ -1,7 +1,7 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="66" android:viewportHeight="66">
-    <!-- A simpler axe than in the app icon: it must stay clear next to the clock. -->
-    <group android:rotation="45" android:scaleX="0.93" android:scaleY="0.93" android:translateX="29" android:translateY="32">
-        <path android:fillColor="#FFFFFF" android:pathData="M-4,-20h8v54a4,4 0,0 1,-8 0z" />
-        <path android:fillColor="#FFFFFF" android:pathData="M-3,-13H6C11,-14 16,-20 18,-27C28,-13 28,5 18,19C16,12 11,6 6,5H-3z" />
+    <!-- A simpler and heavier axe than in the app icon: a thin one looks smaller than the icons of other apps next to the clock. -->
+    <group android:rotation="45" android:translateX="27.5" android:translateY="28">
+        <path android:fillColor="#FFFFFF" android:pathData="M-5,-21h10v49a5,5 0,0 1,-10 0z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M-4,-16H6C11,-17 16,-23 18,-31C31,-15 31,7 18,23C16,15 11,9 6,8H-4z" />
     </group>
 </vector>

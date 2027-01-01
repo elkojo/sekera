@@ -1,6 +1,8 @@
 package io.github.elkojo.sekera
 
+import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -18,6 +20,8 @@ import kotlinx.coroutines.launch
 sealed interface Incoming {
     data class OpenGroup(val group: String) : Incoming
 
+    data object OpenSettings : Incoming
+
     data class Link(val text: String) : Incoming
 
     data class File(val uri: Uri) : Incoming
@@ -25,6 +29,14 @@ sealed interface Incoming {
 
 class MainActivity : ComponentActivity() {
     private val incoming = MutableStateFlow<Incoming?>(null)
+
+    /** Applies the text size. Doing it here also covers dialogs and menus. */
+    override fun attachBaseContext(base: Context) {
+        val percent = (base.applicationContext as SekeraApp).settings.textSize
+        // Only the font size is set, everything else still follows the system.
+        val size = Configuration().apply { fontScale = base.resources.configuration.fontScale * percent / 100 }
+        super.attachBaseContext(if (percent == 100) base else base.createConfigurationContext(size))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -52,6 +64,7 @@ class MainActivity : ComponentActivity() {
 
     private fun read(intent: Intent): Incoming? {
         intent.getStringExtra(GROUP)?.let { return Incoming.OpenGroup(it) }
+        if (intent.getBooleanExtra(SETTINGS, false)) return Incoming.OpenSettings
         val data = intent.data
         val file = if (intent.action == Intent.ACTION_SEND) IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java) else data
         return when {
@@ -64,5 +77,6 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val GROUP = "group"
+        const val SETTINGS = "settings"
     }
 }

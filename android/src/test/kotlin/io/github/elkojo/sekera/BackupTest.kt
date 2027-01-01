@@ -11,6 +11,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class BackupTest {
     private val groups = listOf(
@@ -23,6 +24,17 @@ class BackupTest {
     fun readsWhatItWrites() {
         assertEquals(groups.map { BackupGroup.Signed(it) }, Backup.read(file, "correct horse"))
         assertFalse(file.decodeToString().contains("operations"))
+    }
+
+    @Test
+    fun anyPasswordWorksAndNoneIsNeeded() {
+        val signed = groups.map { BackupGroup.Signed(it) }
+        for (password in listOf("1", " ", "ř", "x".repeat(500))) assertEquals(signed, Backup.read(Backup.write(groups, password), password))
+        val open = Backup.write(groups, "")
+        assertTrue(Backup.isBackup(open.decodeToString()))
+        for (password in listOf("", "typed for nothing")) assertEquals(signed, Backup.read(open, password))
+        assertFailsWith<Backup.NeedsPassword> { Backup.read(file, "") }
+        assertFailsWith<Backup.WrongPasswordOrDamaged> { Backup.read(open.copyOf(open.size - 5), "") }
     }
 
     @Test

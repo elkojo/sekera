@@ -237,7 +237,7 @@ private suspend fun sendUpdateFile(context: Context, app: SekeraApp, group: Grou
 
 /** Asks for permission to show notifications, where Android needs it. */
 @Composable
-private fun rememberNotificationQuestion(): () -> Unit {
+fun rememberNotificationQuestion(): () -> Unit {
     val context = LocalContext.current
     val ask = rememberLauncherForActivityResult(RequestPermission()) {}
     return { if (Build.VERSION.SDK_INT >= 33 && !Notifications.allowed(context)) ask.launch(Manifest.permission.POST_NOTIFICATIONS) }
@@ -309,63 +309,6 @@ private fun java.io.InputStream.readNBytesUpTo(limit: Int): ByteArray {
         out.write(buffer, 0, count)
     }
     return out.toByteArray()
-}
-
-@SuppressLint("BatteryLife") // Only on request, for instant notifications without a push service. The app is not on Google Play.
-@Composable
-fun SettingsScreen(app: SekeraApp, back: () -> Unit) {
-    val context = LocalContext.current
-    val settings = app.settings
-    var interval by remember { mutableStateOf(settings.checkInterval) }
-    var instant by remember { mutableStateOf(settings.instant) }
-    var rates by remember { mutableStateOf(settings.automaticRates) }
-    val askToNotify = rememberNotificationQuestion()
-
-    Screen(stringResource(R.string.settings), back) { padding ->
-        Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(16.dp)) {
-            Heading(stringResource(R.string.theme))
-            Choice(listOf(Theme.SYSTEM to R.string.theme_system, Theme.LIGHT to R.string.theme_light, Theme.DARK to R.string.theme_dark), settings.theme) {
-                settings.theme = it
-                app.updateTheme()
-            }
-            Spacer(Modifier.height(16.dp))
-            if (!Notifications.allowed(context)) Text(stringResource(R.string.notifications_blocked), color = MaterialTheme.colorScheme.error)
-            Heading(stringResource(R.string.check_interval))
-            Text(stringResource(R.string.check_interval_help), style = MaterialTheme.typography.bodySmall)
-            for (minutes in Settings.INTERVALS) {
-                Row(
-                    Modifier.fillMaxWidth().clickable(role = Role.RadioButton) {
-                        interval = minutes
-                        settings.checkInterval = minutes
-                        app.updateBackground()
-                        if (minutes > 0) askToNotify()
-                    },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RadioButton(interval == minutes, null, Modifier.padding(12.dp))
-                    Text(
-                        when {
-                            minutes == 0 -> stringResource(R.string.never)
-                            minutes < 60 -> pluralStringResource(R.plurals.minutes, minutes, minutes)
-                            else -> pluralStringResource(R.plurals.hours, minutes / 60, minutes / 60)
-                        },
-                    )
-                }
-            }
-            SwitchRow(stringResource(R.string.instant), stringResource(R.string.instant_help), instant) { on ->
-                instant = on
-                settings.instant = on
-                app.updateBackground()
-                if (on) {
-                    askToNotify()
-                    if (!Background.ignoresBatteryLimits(context)) {
-                        context.startActivity(Intent(ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, "package:${context.packageName}".toUri()))
-                    }
-                }
-            }
-            SwitchRow(stringResource(R.string.automatic_rates), stringResource(R.string.automatic_rates_help), rates) { rates = it; settings.automaticRates = it }
-        }
-    }
 }
 
 @Composable

@@ -29,6 +29,7 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.launch
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /** Syncs all groups. Android runs it when there is a network. */
@@ -36,6 +37,23 @@ class SyncWorker(context: Context, parameters: WorkerParameters) : CoroutineWork
     override suspend fun doWork(): Result {
         val synced = (applicationContext as SekeraApp).syncer.sync()
         return if (synced || runAttemptCount >= 5) Result.success() else Result.retry()
+    }
+}
+
+/** Looks for a new version of the app. Runs only if the user turned it on. */
+class UpdateWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
+    override suspend fun doWork(): Result {
+        val app = applicationContext as SekeraApp
+        val version = try {
+            app.updates.check()
+        } catch (_: IOException) {
+            return if (runAttemptCount >= 5) Result.success() else Result.retry()
+        }
+        if (version != null && version != app.settings.announcedVersion) {
+            Notifications.showUpdate(app, version)
+            app.settings.announcedVersion = version
+        }
+        return Result.success()
     }
 }
 
@@ -59,6 +77,7 @@ fun networks(context: Context): Flow<Any?> = callbackFlow {
 object Background {
     private const val CHECK = "check"
     private const val SEND = "send"
+    private const val UPDATE = "update"
     private val online = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
     /** Checks for changes every [minutes]. 0 turns it off. */
@@ -70,6 +89,17 @@ object Background {
         }
         val request = PeriodicWorkRequestBuilder<SyncWorker>(minutes.toLong(), TimeUnit.MINUTES).setConstraints(online).build()
         manager.enqueueUniquePeriodicWork(CHECK, ExistingPeriodicWorkPolicy.UPDATE, request)
+    }
+
+    /** Looks for a new version of the app every [days]. 0 turns it off. */
+    fun scheduleUpdates(context: Context, days: Int) {
+        val manager = WorkManager.getInstance(context)
+        if (days == 0) {
+            manager.cancelUniqueWork(UPDATE)
+            return
+        }
+        val request = PeriodicWorkRequestBuilder<UpdateWorker>(days.toLong(), TimeUnit.DAYS).setConstraints(online).build()
+        manager.enqueueUniquePeriodicWork(UPDATE, ExistingPeriodicWorkPolicy.UPDATE, request)
     }
 
     /**

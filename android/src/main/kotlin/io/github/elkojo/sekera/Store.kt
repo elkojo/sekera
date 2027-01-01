@@ -94,7 +94,7 @@ class Store(context: Context, name: String? = "sekera.db") : SQLiteOpenHelper(co
         }
     }
 
-    fun setMe(group: String, member: String?) = update(group) { put("me", member) }
+    fun setMe(group: String, member: String) = update(group) { put("me", member) }
 
     fun setMuted(group: String, muted: Boolean) = update(group) { put("muted", if (muted) 1 else 0) }
 
