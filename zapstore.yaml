@@ -15,7 +15,8 @@ description: |
     - Equal, weighted or exact splits, several payers, incomes, repayments, full change history.
     - Notifications when friends change something. You choose how often to check, or turn on instant mode.
     - Encrypted backup to a file.
-    - English and Czech.
+    - English, Czech and Slovak.
+    - Friends without Android can join with the web app at https://sekera.app/app/.
 
     Sekera only keeps track of debts. It never moves money.
 tags:
