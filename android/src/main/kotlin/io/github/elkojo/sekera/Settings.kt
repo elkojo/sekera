@@ -26,6 +26,39 @@ class Settings(context: Context) {
         get() = values.getLong("last_check", 0)
         set(value) = values.edit { putLong("last_check", value) }
 
+    /** Only used before Android 13. See [Language]. */
+    var language: String
+        get() = values.getString("language", null).orEmpty()
+        set(value) = values.edit { putString("language", value) }
+
+    /** The folder for automatic backups, or null if they are off. */
+    var backupFolder: String?
+        get() = values.getString("backup_folder", null)
+        set(value) = values.edit { putString("backup_folder", value) }
+
+    /** Kept only while automatic backups are on. The groups are on this phone without a password as well. */
+    var backupPassword: String
+        get() = values.getString("backup_password", null).orEmpty()
+        set(value) = values.edit { if (value.isEmpty()) remove("backup_password") else putString("backup_password", value) }
+
+    /** Part of the file names of this phone. Says nothing about the phone. */
+    val backupId: String
+        get() = values.getString("backup_id", null) ?: randomId().take(6).also { values.edit { putString("backup_id", it) } }
+
+    var lastBackup: Long
+        get() = values.getLong("last_backup", 0)
+        set(value) = values.edit { putLong("last_backup", value) }
+
+    private var currentBackupFailed by mutableStateOf(values.getBoolean("backup_failed", false))
+
+    /** The last automatic backup did not work. */
+    var backupFailed: Boolean
+        get() = currentBackupFailed
+        set(value) {
+            currentBackupFailed = value
+            values.edit { putBoolean("backup_failed", value) }
+        }
+
     private var currentArchived by mutableStateOf(values.getStringSet("archived", null).orEmpty().toSet())
 
     /** Groups that the user of this phone no longer needs every day. */

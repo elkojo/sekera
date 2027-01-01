@@ -226,7 +226,7 @@ private fun QrCode(text: String) {
 private fun chooserFor(context: Context, intent: Intent) =
     Intent.createChooser(intent, null).putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(context, MainActivity::class.java)))
 
-private fun sendText(context: Context, text: String) {
+fun sendText(context: Context, text: String) {
     val intent = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
     context.startActivity(chooserFor(context, intent))
 }

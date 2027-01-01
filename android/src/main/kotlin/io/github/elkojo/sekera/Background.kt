@@ -42,6 +42,11 @@ class SyncWorker(context: Context, parameters: WorkerParameters) : CoroutineWork
     }
 }
 
+/** Saves all groups to a file. Runs only if the user turned it on. */
+class BackupWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
+    override suspend fun doWork(): Result = if ((applicationContext as SekeraApp).autoBackup.run() || runAttemptCount >= 5) Result.success() else Result.retry()
+}
+
 /** Looks for a new version of the app. Runs only if the user turned it on. */
 class UpdateWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
@@ -80,6 +85,7 @@ object Background {
     private const val CHECK = "check"
     private const val SEND = "send"
     private const val UPDATE = "update"
+    private const val BACKUP = "backup"
     private val online = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
     /** Checks for changes every [minutes]. 0 turns it off. Android does not repeat work more often than every 15 minutes. */
@@ -91,6 +97,17 @@ object Background {
         }
         val request = PeriodicWorkRequestBuilder<SyncWorker>(minutes.toLong(), TimeUnit.MINUTES).setConstraints(online).build()
         manager.enqueueUniquePeriodicWork(CHECK, ExistingPeriodicWorkPolicy.UPDATE, request)
+    }
+
+    /** A backup every week. The first one is made while the user turns it on. */
+    fun scheduleBackup(context: Context, on: Boolean) {
+        val manager = WorkManager.getInstance(context)
+        if (!on) {
+            manager.cancelUniqueWork(BACKUP)
+            return
+        }
+        val request = PeriodicWorkRequestBuilder<BackupWorker>(7, TimeUnit.DAYS).setInitialDelay(7, TimeUnit.DAYS).build()
+        manager.enqueueUniquePeriodicWork(BACKUP, ExistingPeriodicWorkPolicy.UPDATE, request)
     }
 
     /** Looks for a new version of the app every [days]. 0 turns it off. */

@@ -2,6 +2,7 @@ package io.github.elkojo.sekera
 
 import android.app.Application
 import android.app.UiModeManager
+import android.content.res.Configuration
 import android.os.Build
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,6 +24,7 @@ class SekeraApp : Application() {
     val syncer by lazy { Syncer(groups, scope, networks(this)) }
     var rates = Rates()
     val updates by lazy { Updates(this, settings) }
+    val autoBackup by lazy { AutoBackup(this, settings, groups) }
 
     /** The group on the screen right now. Its changes are shown there instead of in a notification. */
     var openGroup: String? = null
@@ -37,7 +39,7 @@ class SekeraApp : Application() {
 
     private fun announce(group: Group, news: List<News>) {
         if (group.id in settings.archived) return
-        if (group.id == openGroup) newsOnScreen.tryEmit(group.id to Notifications.summary(this, group, news)) else Notifications.show(this, group, news)
+        if (group.id == openGroup) newsOnScreen.tryEmit(group.id to Notifications.summary(Language.wrap(this), group, news)) else Notifications.show(this, group, news)
     }
 
     override fun onCreate() {
@@ -50,6 +52,12 @@ class SekeraApp : Application() {
         scope.launch { updates.removeOldDownloads() }
         // Nothing runs in the background until a group is shared.
         scope.launch { groups.all.filterNotNull().map { anyShared() }.distinctUntilChanged().collect { updateBackground() } }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // The language may be another one now.
+        Notifications.createChannels(this)
     }
 
     /** Lets Android draw the start screen in the chosen colours. Older versions follow the system there. */

@@ -70,10 +70,12 @@ import java.math.BigDecimal
 import java.text.NumberFormat
 import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Date
+import java.util.Locale
 
 /** "1 234,50 CZK", written the way the phone's language does it. */
 fun display(amount: Long, currency: Currency): String {
@@ -85,6 +87,10 @@ fun display(amount: Long, currency: Currency): String {
 
 fun displayDate(time: Long): String =
     DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).format(Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()))
+
+/** "srpen 2026", with a capital letter at the beginning. */
+fun displayMonth(month: YearMonth): String =
+    DateTimeFormatter.ofPattern("LLLL yyyy").format(month).replaceFirstChar { it.titlecase(Locale.getDefault()) }
 
 /** In the 12 or 24 hour form that the user chose in Android. */
 fun displayTime(context: Context, time: Long): String = DateFormat.getTimeFormat(context).format(Date(time))

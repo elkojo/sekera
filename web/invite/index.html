@@ -31,11 +31,19 @@
   <p>Ještě Sekeru nemáte? Nejdřív si ji <a href="https://github.com/elkojo/sekera/releases">nainstalujte</a>, pak se vraťte sem a klepněte na tlačítko.</p>
   <p>Odkaz nikomu nepřeposílejte: kdo ho má, může skupinu číst i měnit.</p>
 </main>
+<main lang="sk" id="sk" hidden>
+  <h1>Máte pozvánku do skupiny v Sekere</h1>
+  <p>Sekera je slobodná aplikácia na spoločné výdavky. Bez účtu a zadarmo.</p>
+  <a class="button" hidden>Otvoriť v Sekere</a>
+  <p>Ešte Sekeru nemáte? Najprv si ju <a href="https://github.com/elkojo/sekera/releases">nainštalujte</a>, potom sa vráťte sem a ťuknite na tlačidlo.</p>
+  <p>Odkaz nikomu nepreposielajte: kto ho má, môže skupinu čítať aj meniť.</p>
+</main>
 <script>
-  if (navigator.language.startsWith("cs")) {
-    document.documentElement.lang = "cs";
+  const language = navigator.language.slice(0, 2);
+  if (language === "cs" || language === "sk") {
+    document.documentElement.lang = language;
     document.getElementById("en").hidden = true;
-    document.getElementById("cs").hidden = false;
+    document.getElementById(language).hidden = false;
   }
   if (/^#[A-Za-z0-9_-]{40,8000}$/.test(location.hash)) {
     for (const button of document.querySelectorAll("a.button")) {

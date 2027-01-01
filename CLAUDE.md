@@ -2,9 +2,9 @@
 
 A free and open source app for splitting group expenses. It has sharing and notifications, and nobody has to run a server. In Czech, "mít sekeru" (to have an axe) means to owe money.
 
-Revision R11, 2027-01-01. This file must keep the name `CLAUDE.md` so that Claude Code loads it. All other project documents use `_R00`, `_R01`, and so on.
+Revision R12, 2027-01-01. This file must keep the name `CLAUDE.md` so that Claude Code loads it. All other project documents use `_R00`, `_R01`, and so on.
 
-**Status:** Phases 1 to 3 are done: groups can be shared between phones. Phase 3 was tested on two emulators, not yet on real phones. The relay test of Phase 0 runs until 2027-01-14, see `docs/Relay_Test_R00.md`. Early test versions are published on Zapstore, so that the owner can install them easily. CSV import and export exist since 0.4.0. Next: try sharing on real phones, then the rest of Phase 4.
+**Status:** Phases 1 to 3 are done: groups can be shared between phones. Phase 3 was tested on two emulators, not yet on real phones. The relay test of Phase 0 runs until 2027-01-14, see `docs/Relay_Test_R00.md`. Early test versions are published on Zapstore, so that the owner can install them easily. CSV import and export exist since 0.4.0, automatic backup and Slovak since 0.5.0. Next: try sharing on real phones, then the rest of Phase 4.
 
 ## Decisions
 
@@ -30,12 +30,13 @@ Chosen by the owner on 2026-12-31. Do not reopen them without a new reason.
 | Text size | 85, 100, 115, 130 or 150 %, multiplied with the Android font size |
 | App updates | For people without Zapstore: check never (default), every day, week or month, or on demand. Downloads and installs from within the app. |
 | Backup password | Optional, and of any length |
+| Automatic backup | Off by default. Every week, keeps the last 5 files. Optional password, asked once and stored on the phone. |
+| Languages | English, Czech and Slovak, chosen in the settings. The default is the language of the phone. |
 | Main screen | A gear opens the settings, which also hold backup and import. "Join" is a tinted button. |
 
 ### Defaults chosen by Claude, not yet confirmed by the owner
 
 - Every member can edit and delete every entry. The change history shows who did what.
-- The interface is in English and Czech.
 - A group's default currency cannot be changed after its first entry.
 - Android `minSdk` is 26, the minimum of the Quartz library.
 - The web app comes after the Android v1 release.
@@ -55,7 +56,9 @@ Chosen by the owner on 2026-12-31. Do not reopen them without a new reason.
 - Update files that can be shared through any app.
 - Notifications with a selectable interval, and mute per group.
 - CSV export and import.
-- Backup to a file, encrypted if the user types a password.
+- Backup to a file, encrypted if the user types a password. Automatic every week if turned on.
+- "Why this balance?": the sums and entries behind a balance.
+- Reminder text with a debt, sent through any app.
 - Check for changes on demand by pulling the list down.
 
 ### Version 2 (web app)
@@ -64,7 +67,7 @@ Join a group, see balances, add and edit entries, mark as paid.
 
 ### Later, only if asked for
 
-The rolling list of ideas is `docs/Feature_Ideas_R03.md`, or its latest revision. Nothing in it is decided.
+The rolling list of ideas is `docs/Feature_Ideas_R04.md`, or its latest revision. Nothing in it is decided.
 
 Recurring expenses, receipt photos, categories and statistics, switching debt minimization off, UnifiedPush, Tor.
 
@@ -194,12 +197,15 @@ Rejected alternatives:
 - Backup file with a password: AES-256-GCM, key from the password through PBKDF2-HMAC-SHA256 with 600,000 rounds. Without a password: plain text, and the screen says what that means.
 - The text size is set in `MainActivity.attachBaseContext`, because a Compose setting would not reach dialogs and menus.
 - `Choice` turns into separate chips when a text does not fit. Use it instead of segmented buttons.
+- Automatic backup: `AutoBackup` writes into a folder chosen through Android's file picker. It reads the new file again before it deletes old ones, and deletes only files with this phone's own name pattern. An empty backup is never written. If it fails, the list of groups says so.
+- `GroupState.statement` explains a balance. The share is calculated from the other numbers, so that the sums on the screen always add up.
+- Language: Android 13 and newer keeps the choice itself. For older versions `Language.kt` sets it in `attachBaseContext` and for notifications. To try that path on a new emulator, change `byAndroid` for a moment.
 - Android's own backup and phone transfer are switched off, because two phones must never share a device ID.
 - The icon is drawn twice: `metadata/icon.svg` (`icon.png` is made from it) and `ic_bill.xml`. Change both together. Themed icons show only the axe. `ic_notification.xml` is a simpler axe, made for the status bar.
 - Appearance: system, light or dark, chosen in the settings. The default is system.
 - Archived groups are only hidden on this phone. They still sync, but give no notifications. The list is in the settings, not in the backup.
 - Use `AddButton` for floating buttons. The usual Compose variant hides its text from screen readers.
-- All texts exist in `values` (English) and `values-cs` (Czech). Change both together.
+- All texts exist in `values` (English), `values-cs` (Czech) and `values-sk` (Slovak). Change all three together, also on the page `web/invite`.
 - Nostr: [Quartz](https://github.com/vitorpamplona/quartz) (MIT), behind our own small interface so that it can be replaced.
   - Maven Central had 2.15.1 as its newest version on 2026-12-31, for Android, JVM, iOS, macOS and Linux, but not for the web.
   - The app uses 2.15.1 from Maven Central. Web support must be decided in Phase 5.

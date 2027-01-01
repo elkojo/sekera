@@ -29,7 +29,8 @@ object Notifications {
     /** More than this at once becomes one summary. */
     private const val MOST = 4
 
-    fun createChannels(context: Context) {
+    fun createChannels(base: Context) {
+        val context = Language.wrap(base)
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(NEWS, context.getString(R.string.channel_news), NotificationManager.IMPORTANCE_DEFAULT))
         manager.createNotificationChannel(NotificationChannel(SERVICE, context.getString(R.string.channel_service), NotificationManager.IMPORTANCE_MIN))
@@ -54,7 +55,8 @@ object Notifications {
         Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
     @SuppressLint("MissingPermission") // checked first
-    fun showUpdate(context: Context, version: String) {
+    fun showUpdate(base: Context, version: String) {
+        val context = Language.wrap(base)
         if (!permitted(context)) return
         val intent = Intent(context, MainActivity::class.java).putExtra(MainActivity.SETTINGS, true)
         val open = PendingIntent.getActivity(context, UPDATE_ID, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -65,7 +67,8 @@ object Notifications {
     }
 
     @SuppressLint("MissingPermission") // checked first
-    fun show(context: Context, group: Group, news: List<News>) {
+    fun show(base: Context, group: Group, news: List<News>) {
+        val context = Language.wrap(base)
         if (!permitted(context)) return
         val texts = if (news.size > MOST) {
             listOf("summary" to summary(context, group, news))
@@ -80,9 +83,10 @@ object Notifications {
         }
     }
 
-    fun ofService(context: Context): Notification =
+    fun ofService(base: Context): Notification = Language.wrap(base).let { context ->
         NotificationCompat.Builder(context, SERVICE).setSmallIcon(R.drawable.ic_notification).setContentTitle(context.getString(R.string.instant_running))
             .setContentText(context.getString(R.string.instant_running_help)).setOngoing(true).setContentIntent(open(context, null)).build()
+    }
 
     private fun open(context: Context, group: String?): PendingIntent {
         val intent = Intent(context, MainActivity::class.java).putExtra(MainActivity.GROUP, group)

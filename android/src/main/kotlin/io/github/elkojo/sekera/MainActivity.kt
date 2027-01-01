@@ -30,12 +30,16 @@ sealed interface Incoming {
 class MainActivity : ComponentActivity() {
     private val incoming = MutableStateFlow<Incoming?>(null)
 
-    /** Applies the text size. Doing it here also covers dialogs and menus. */
+    /** Applies the text size and the language. Doing it here also covers dialogs and menus. */
     override fun attachBaseContext(base: Context) {
         val percent = (base.applicationContext as SekeraApp).settings.textSize
-        // Only the font size is set, everything else still follows the system.
-        val size = Configuration().apply { fontScale = base.resources.configuration.fontScale * percent / 100 }
-        super.attachBaseContext(if (percent == 100) base else base.createConfigurationContext(size))
+        // Only these two are set, everything else still follows the system.
+        val locale = Language.locale(base)
+        val own = Configuration().apply {
+            fontScale = base.resources.configuration.fontScale * percent / 100
+            if (locale != null) setLocale(locale)
+        }
+        super.attachBaseContext(if (percent == 100 && locale == null) base else base.createConfigurationContext(own))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

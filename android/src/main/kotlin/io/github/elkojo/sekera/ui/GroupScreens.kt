@@ -1,5 +1,6 @@
 package io.github.elkojo.sekera.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,11 +12,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -53,11 +56,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -78,9 +84,13 @@ import sekera.core.Member
 import sekera.core.Payment
 import sekera.core.effectOn
 import sekera.core.formatAmount
+import sekera.core.statement
 import sekera.core.suggestPayments
 import sekera.core.totalSpent
 import java.text.Normalizer
+import java.time.Instant
+import java.time.YearMonth
+import java.time.ZoneId
 
 @Composable
 private fun myBalance(group: Group): String {
@@ -96,7 +106,7 @@ private fun myBalance(group: Group): String {
 @Composable
 fun GroupListScreen(
     groups: Collection<Group>, open: (String) -> Unit, create: () -> Unit, join: () -> Unit, settings: () -> Unit,
-    archived: Set<String>, check: (suspend () -> Int)?, messages: SnackbarHostState = remember { SnackbarHostState() },
+    archived: Set<String>, backupFailed: Boolean, backup: () -> Unit, check: (suspend () -> Int)?, messages: SnackbarHostState = remember { SnackbarHostState() },
 ) = Screen(
     stringResource(R.string.app_name), back = null,
     actions = {
@@ -112,6 +122,12 @@ fun GroupListScreen(
     PullToCheck(check, messages, Modifier.padding(top = padding.calculateTopPadding()).fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
             if (groups.any { it.shared && !it.lostAccess && !it.muted && it.id !in archived }) item { NotificationWarning(Modifier.padding(16.dp, 8.dp)) }
+            if (backupFailed) item(key = "backup") {
+                Column(Modifier.padding(16.dp, 8.dp)) {
+                    Text(stringResource(R.string.auto_backup_failed), color = MaterialTheme.colorScheme.error)
+                    TextButton(backup) { Text(stringResource(R.string.backup)) }
+                }
+            }
             val (old, current) = groups.sortedByDescending { it.lastChange }.partition { it.id in archived }
             items(current, key = { it.id }) { GroupItem(it, open) }
             if (old.isEmpty()) return@LazyColumn
@@ -141,7 +157,7 @@ fun GroupScreen(
     group: Group, back: () -> Unit, edit: () -> Unit, deleted: () -> Unit,
     share: () -> Unit, remove: () -> Unit, setMe: (List<Change>, String) -> Unit,
     openEntry: (String) -> Unit, newEntry: () -> Unit, markPaid: (Payment) -> Unit, check: (suspend () -> Int)?,
-    archived: Boolean, archive: (Boolean) -> Unit, samePeople: () -> Unit, export: () -> Unit, news: Flow<String>, messages: SnackbarHostState,
+    explain: (String) -> Unit, archived: Boolean, archive: (Boolean) -> Unit, samePeople: () -> Unit, export: () -> Unit, news: Flow<String>, messages: SnackbarHostState,
 ) {
     LaunchedEffect(news) { news.collectLatest { messages.showSnackbar(it, duration = SnackbarDuration.Long) } }
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -189,7 +205,7 @@ fun GroupScreen(
                     }
                     if (group.state.needsUpdate) Warning(stringResource(R.string.needs_update))
                     if (group.state.incomplete.isNotEmpty()) Warning(stringResource(R.string.incomplete, group.state.incomplete.size))
-                    if (tab == 0) Entries(group, openEntry) else Balances(group, markPaid)
+                    if (tab == 0) Entries(group, openEntry) else Balances(group, markPaid, explain)
                 }
             }
         }
@@ -286,15 +302,72 @@ private fun Entries(group: Group, open: (String) -> Unit) {
             )
             if (found.isEmpty()) Text(stringResource(R.string.nothing_found), Modifier.padding(24.dp))
         }
-        items(found, key = { it.id }) { entry ->
-            EntryItem(group, entry, Modifier.clickable { open(entry.id) })
+        byMonth(group, found) { entry -> EntryItem(group, entry, Modifier.clickable { open(entry.id) }) }
+    }
+}
+
+/** [entries] are the newest first. Every month starts with its name and what was spent in it. */
+private fun LazyListScope.byMonth(group: Group, entries: List<Entry>, show: @Composable (Entry) -> Unit) {
+    for ((month, own) in entries.groupBy { YearMonth.from(Instant.ofEpochMilli(it.time).atZone(ZoneId.systemDefault())) }) {
+        item(key = "$month") {
+            val spent = own.filter { it.id in group.state.entries }.totalSpent()
+            Row(
+                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(16.dp, 8.dp).semantics { heading() },
+                Arrangement.spacedBy(12.dp, Alignment.Start), Alignment.CenterVertically,
+            ) {
+                Text(displayMonth(month), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                group.currency?.let { Text(display(spent, it), style = MaterialTheme.typography.titleSmall) }
+            }
+        }
+        items(own, key = { it.id }) { entry ->
+            show(entry)
             HorizontalDivider()
         }
     }
 }
 
+/** Why somebody has this balance: the sums, and all entries with a part for them. */
 @Composable
-fun EntryItem(group: Group, entry: Entry, modifier: Modifier = Modifier) {
+fun StatementScreen(group: Group, member: String, back: () -> Unit, open: (String) -> Unit) = Screen(group.nameOf(member), back) { padding ->
+    val currency = group.currency ?: return@Screen
+    val statement = remember(group, member) { group.state.statement(member) }
+    val entries = remember(group, member) {
+        group.state.entries.values.filter { it.effectOn(member) != null }.sortedWith(compareByDescending<Entry> { it.time }.thenBy { it.id })
+    }
+    LazyColumn(Modifier.padding(top = padding.calculateTopPadding()).fillMaxSize(), contentPadding = PaddingValues(bottom = 48.dp)) {
+        item(key = "sums") {
+            Column(Modifier.padding(16.dp), Arrangement.spacedBy(6.dp)) {
+                Sum(R.string.paid_for_group, statement.paid, currency)
+                Sum(R.string.own_share, -statement.share, currency)
+                if (statement.repaid != 0L) Sum(R.string.repayments, statement.repaid, currency)
+                HorizontalDivider()
+                Sum(R.string.balance, statement.balance, currency, MaterialTheme.typography.titleMedium, balanceColor(statement.balance))
+                Text(
+                    stringResource(
+                        when {
+                            statement.balance > IGNORED_LEFTOVER -> R.string.balance_positive
+                            statement.balance < -IGNORED_LEFTOVER -> R.string.balance_negative
+                            else -> R.string.settled
+                        },
+                    ),
+                    Modifier.padding(top = 8.dp),
+                )
+                Text(stringResource(R.string.few_payments), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        byMonth(group, entries) { entry -> EntryItem(group, entry, Modifier.clickable { open(entry.id) }, member) }
+    }
+}
+
+@Composable
+private fun Sum(text: Int, amount: Long, currency: Currency, style: TextStyle = MaterialTheme.typography.bodyLarge, color: Color = Color.Unspecified) =
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+        Text(stringResource(text), Modifier.weight(1f), style = style)
+        Text((if (amount > 0) "+" else "") + display(amount, currency), style = style, color = color)
+    }
+
+@Composable
+fun EntryItem(group: Group, entry: Entry, modifier: Modifier = Modifier, person: String? = group.me) {
     val currency = Currency.of(entry.currency)!!
     val groupCurrency = entry.conversion?.let { Currency.of(it.to) }
     val payers = entry.paidBy.joinToString { group.nameOf(it.member) }
@@ -316,10 +389,11 @@ fun EntryItem(group: Group, entry: Entry, modifier: Modifier = Modifier) {
                 Text(display(entry.amount, currency), style = MaterialTheme.typography.titleMedium)
                 if (groupCurrency != null) Text(display(entry.conversion!!.amount, groupCurrency), style = MaterialTheme.typography.bodySmall)
                 val own = group.currency
-                val effect = group.me?.let(entry::effectOn)
+                val effect = person?.let(entry::effectOn)
                 if (own != null && effect != null) {
+                    val signed = (if (effect > 0) "+" else "") + display(effect, own)
                     Text(
-                        stringResource(R.string.for_you, (if (effect > 0) "+" else "") + display(effect, own)), style = MaterialTheme.typography.bodySmall,
+                        if (person == group.me) stringResource(R.string.for_you, signed) else "${group.nameOf(person)}: $signed", style = MaterialTheme.typography.bodySmall,
                         color = if (effect > 0) MaterialTheme.colorScheme.primary else if (effect < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -330,27 +404,41 @@ fun EntryItem(group: Group, entry: Entry, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Balances(group: Group, markPaid: (Payment) -> Unit) {
+private fun Balances(group: Group, markPaid: (Payment) -> Unit, explain: (String) -> Unit) {
+    val context = LocalContext.current
     val currency = group.currency ?: return
     val payments = remember(group) { suggestPayments(group.balances) }
     LazyColumn(contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 96.dp)) {
         items(group.balances.entries.sortedBy { group.nameOf(it.key).lowercase() }, key = { it.key }) { (member, balance) ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            Row(
+                Modifier.fillMaxWidth().clickable(onClickLabel = stringResource(R.string.why_balance)) { explain(member) }.padding(vertical = 6.dp),
+                Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+            ) {
                 Avatar(member, group.nameOf(member))
                 Text(group.nameOf(member), Modifier.weight(1f))
                 Text((if (balance > 0) "+" else "") + display(balance, currency), color = balanceColor(balance))
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         item { Heading(stringResource(R.string.payments)) }
         if (payments.isEmpty()) item { Text(stringResource(R.string.settled)) }
         items(payments) { payment ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.pays, group.nameOf(payment.from), group.nameOf(payment.to)))
-                    Text(display(payment.amount, currency), style = MaterialTheme.typography.titleMedium)
+            val pays = stringResource(R.string.pays, group.nameOf(payment.from), group.nameOf(payment.to))
+            val amount = display(payment.amount, currency)
+            val reminder = stringResource(R.string.reminder, group.name, "$pays, $amount")
+            Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                Text(pays)
+                Text(amount, style = MaterialTheme.typography.titleMedium)
+                FlowRow(Modifier.fillMaxWidth(), Arrangement.End) {
+                    TextButton({ sendText(context, reminder) }) { Text(stringResource(R.string.remind)) }
+                    TextButton({ markPaid(payment) }) { Text(stringResource(R.string.mark_paid)) }
                 }
-                TextButton({ markPaid(payment) }) { Text(stringResource(R.string.mark_paid)) }
             }
+        }
+        if (payments.size > 1) item {
+            val lines = payments.map { stringResource(R.string.pays, group.nameOf(it.from), group.nameOf(it.to)) + ", " + display(it.amount, currency) }
+            val all = stringResource(R.string.reminder, group.name, "\n" + lines.joinToString("\n"))
+            OutlinedButton({ sendText(context, all) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.remind_all)) }
         }
     }
 }

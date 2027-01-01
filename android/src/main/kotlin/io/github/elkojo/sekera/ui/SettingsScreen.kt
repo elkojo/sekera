@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.elkojo.sekera.Background
+import io.github.elkojo.sekera.Language
 import io.github.elkojo.sekera.R
 import io.github.elkojo.sekera.SekeraApp
 import io.github.elkojo.sekera.Settings
@@ -79,6 +80,10 @@ fun SettingsScreen(app: SekeraApp, toUpdate: Boolean, back: () -> Unit, backup: 
 
     Screen(stringResource(R.string.settings), back, snackbar = { SnackbarHost(messages) }) { padding ->
         Column(Modifier.padding(padding).verticalScroll(scroll).padding(16.dp)) {
+            val language = Language.chosen(context)
+            ComboBox(stringResource(R.string.language), listOf("" to stringResource(R.string.theme_system)) + Language.ALL, language) {
+                if (it != language && Language.choose(context, it)) activity?.recreate()
+            }
             Heading(stringResource(R.string.theme))
             Choice(listOf(Theme.SYSTEM to R.string.theme_system, Theme.LIGHT to R.string.theme_light, Theme.DARK to R.string.theme_dark), settings.theme) {
                 settings.theme = it

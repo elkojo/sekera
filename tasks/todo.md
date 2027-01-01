@@ -127,3 +127,22 @@ Decided by the owner: notify about every change by others, no check every 5 minu
 - Proven cause: a sync that Android stopped between storing and announcing a change lost the notification. The new test fails on the old code.
 - Also silent before: changes found while the app was open or being opened, entries without a part for the user, blocked notifications (said only in the settings). Which of these the owner saw is not known.
 - The trip test left its group on the phone and failed when run twice. It cleans up now.
+
+## Version 0.5.0: safety, trust, languages
+
+Decided by the owner: language as a setting, Slovak, all four functions below, optional password for the automatic backup.
+
+- [x] Language: system, English, Czech, Slovak. Also on the invite page.
+- [x] F36 automatic backup to a chosen folder, weekly, keeps the last 5 of this phone
+- [x] F29 "Why this balance?": totals and entries behind it
+- [x] F12 reminder text through any app
+- [x] V2 entries grouped by month, with a sum
+- [x] Tests, lint, release build on an emulator in all three languages
+- [ ] Released, and on Zapstore
+
+### Review
+
+- No change of the stored group data. 0.4.0 and 0.5.0 work together.
+- Tried on the emulator with a real folder: 7 backups leave the newest 5, another file stays, the file opens with the password, a missing folder gives a warning on the main screen. The next run is planned in 7 days. A run by Android itself after a week was not waited for.
+- The language setting for Android before 13 was tried on Android 16 with the switch forced. Not tried on a real old phone.
+- The Slovak texts were written by Claude. A native speaker should read them.

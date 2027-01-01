@@ -17,9 +17,10 @@ Split shared expenses with friends: a trip, a flat, a party. Free and open sourc
 - Quick entry: sums in the amount field, copies of earlier entries, and a new group with the same people.
 - Finished groups can be archived.
 - Export to a CSV table, and import from one.
-- Backup to a file, encrypted if you choose a password.
+- Backup to a file, encrypted if you choose a password. If you want, automatically every week to a folder that you choose.
+- See why somebody has their balance, and send a reminder through any app.
 - Light and dark appearance, and adjustable text size.
-- English and Czech. Android 8 or newer, on a 64-bit phone. No Google services needed.
+- English, Czech and Slovak. Android 8 or newer, on a 64-bit phone. No Google services needed.
 
 ## Install
 
@@ -47,6 +48,7 @@ Changes are encrypted on your phone and left on public [Nostr](https://nostr.com
 - Android may delay or stop checks in the background to save battery. The settings show the last check and can ask Android for an exception.
 - An exported table is not encrypted.
 - A backup without a password can be read by anyone who gets the file. It also gives access to your shared groups.
+- The password for automatic backups is stored on your phone, otherwise Sekera could not use it. Write it down somewhere else as well.
 - Nobody outside the project has checked the security yet.
 
 ## Build it yourself
