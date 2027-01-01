@@ -6,6 +6,9 @@ import android.os.Build
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
@@ -21,14 +24,27 @@ class SekeraApp : Application() {
     var rates = Rates()
     val updates by lazy { Updates(this, settings) }
 
-    /** The user sees changes on the screen, so no notifications are needed. */
-    var visible = false
+    /** The group on the screen right now. Its changes are shown there instead of in a notification. */
+    var openGroup: String? = null
+        set(value) {
+            field = value
+            if (value != null) Notifications.clear(this, value)
+        }
+    private val newsOnScreen = MutableSharedFlow<Pair<String, String>>(extraBufferCapacity = 10)
+
+    /** Group and text of changes that arrive while the group is on the screen. */
+    val news: SharedFlow<Pair<String, String>> = newsOnScreen.asSharedFlow()
+
+    private fun announce(group: Group, news: List<News>) {
+        if (group.id in settings.archived) return
+        if (group.id == openGroup) newsOnScreen.tryEmit(group.id to Notifications.summary(this, group, news)) else Notifications.show(this, group, news)
+    }
 
     override fun onCreate() {
         super.onCreate()
         Notifications.createChannels(this)
         updateTheme()
-        groups.onNews = { group, news -> if (!visible) Notifications.show(this, group, news) }
+        groups.onNews = ::announce
         groups.onLocalChange = { if (anyShared()) Background.send(this) }
         scope.launch { groups.load() }
         scope.launch { updates.removeOldDownloads() }

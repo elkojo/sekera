@@ -3,10 +3,13 @@ package io.github.elkojo.sekera
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -125,9 +128,10 @@ class ShareTest {
         assertEquals(anna.group.state, eve.group.state)
         assertEquals(3, anna.group.state.entries.size)
 
-        // Bob hears of what concerns him, Anna does not hear of dinner 3, nobody hears of own changes.
+        // Everybody hears of every change by others, also without a part in it. Nobody hears of own changes.
         assertEquals(listOf<News>(News.Added("Anna", dinner("2", "a", "b"))), bob.news.toList())
-        assertEquals(emptyList<News>(), anna.news.toList())
+        assertEquals(listOf<News>(News.Added("Bob", dinner("3", "b", "e"))), anna.news.toList())
+        anna.news.clear()
         bob.groups.change(id, listOf(Change.SetEntry(dinner("4", "b", "a", kind = Kind.REPAYMENT)), Change.DeleteEntry("1", "?")))
         bob.syncer.sync(); anna.syncer.sync()
         assertEquals(setOf(News.Added("Bob", dinner("4", "b", "a", kind = Kind.REPAYMENT)), News.Deleted("Bob", dinner("1", "a", "b", "e"))), anna.news.toSet())
@@ -171,6 +175,22 @@ class ShareTest {
         eve.groups.remove(id)
         assertTrue(eve.groups.readUpdateFile(file).isEmpty())
         assertTrue(bob.groups.readUpdateFile("hello").isEmpty())
+    }
+
+    /** Android can stop a sync at any moment. The next one already knows the change, so nobody would hear of it. */
+    @Test
+    fun aStoppedSyncStillAnnouncesWhatItStored() = runBlocking {
+        val (anna, bob) = threePhones()
+        anna.groups.change(id, listOf(Change.SetEntry(dinner("2", "a", "b"))))
+        anna.syncer.sync()
+        val sync = scope.launch(start = CoroutineStart.LAZY) { bob.syncer.sync() }
+        // Runs in the middle of storing.
+        val stop = scope.launch(Dispatchers.Unconfined) { bob.groups.all.first { "2" in it!!.getValue(id).state.entries }; sync.cancel() }
+        sync.start()
+        joinAll(sync, stop)
+        assertTrue(sync.isCancelled)
+        bob.syncer.sync()
+        assertEquals(listOf<News>(News.Added("Anna", dinner("2", "a", "b"))), bob.news.toList())
     }
 
     @Test

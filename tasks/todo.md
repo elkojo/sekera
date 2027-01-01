@@ -99,6 +99,7 @@ Decided by the owner: must say who they are before the first change, combo box f
 - [x] 7. App updates, off by default: never, 1 day, 1 week, 1 month, and "Check now"
 - [x] 8. Backup without a password, or with any password
 - [x] Tests, lint, release build on an emulator in English and Czech
+- [x] On Zapstore since 2027-01-01, published by the owner with `zsp publish`. Not picked up by itself within 15 minutes.
 - [ ] On real phones: status bar icon, update from 0.3.0 to the next version from within the app
 
 ### Review
@@ -107,3 +108,22 @@ Decided by the owner: must say who they are before the first change, combo box f
 - The old icon was as wide as others, but thin. The new one has about 40% more ink.
 - Tried from 80% to 200% font size: only the three-part buttons broke.
 - The update was tried with a build called 0.2.0, which found and downloaded the real 0.2.1 from GitHub. Android then refused it only because the emulator is not an ARM phone. The very last step is therefore untested.
+
+## Version 0.4.0: missed notifications, CSV, quicker entries
+
+Decided by the owner: notify about every change by others, no check every 5 minutes after all (Android delayed it to 9), battery exemption only in the settings, a gear for the settings, weight box on the left and the calculated amount on the right.
+
+- [x] Notifications: never lose one when Android stops a sync, also for changes found while opening the app, say when Android blocks them or limits the background
+- [x] Gear for the settings, "Join" as a tinted button
+- [x] Split by weight: weight first, amount last
+- [x] CSV export and import (planned for Phase 4)
+- [x] From the idea list: F1 text search, F3 sums, F4 all or none, F6 copy, F20 and V17 time, F31 same people, F43 give the rest to one person, F2 archive, F34 what the bank charged, V1 avatars, V3 header, V5 what an entry means for me
+- [x] Tests, lint, release build on an emulator in English and Czech
+- [ ] Released, and on Zapstore
+- [ ] On the owner's phone: does the icon appear now? If not, look at "Last check in the background" in the settings.
+
+### Review
+
+- Proven cause: a sync that Android stopped between storing and announcing a change lost the notification. The new test fails on the old code.
+- Also silent before: changes found while the app was open or being opened, entries without a part for the user, blocked notifications (said only in the settings). Which of these the owner saw is not known.
+- The trip test left its group on the phone and failed when run twice. It cleans up now.

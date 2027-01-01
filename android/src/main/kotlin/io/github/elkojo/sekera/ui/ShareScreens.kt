@@ -8,7 +8,9 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS
 import android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
+import android.provider.Settings.EXTRA_APP_PACKAGE
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.compose.foundation.Image
@@ -58,6 +60,7 @@ import androidx.core.content.FileProvider
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.set
 import androidx.core.net.toUri
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
@@ -75,12 +78,16 @@ import io.github.elkojo.sekera.R
 import io.github.elkojo.sekera.SekeraApp
 import io.github.elkojo.sekera.Settings
 import io.github.elkojo.sekera.Theme
+import io.github.elkojo.sekera.decodeText
+import io.github.elkojo.sekera.randomId
 import java.io.File
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import sekera.core.Change
+import sekera.core.CsvImport
+import sekera.core.importCsv
 import sekera.sync.Invite
 import sekera.sync.isRelayAddress
 
@@ -175,7 +182,7 @@ private fun SyncState(app: SekeraApp, group: Group) {
                 running -> stringResource(R.string.syncing)
                 status == null -> stringResource(R.string.not_synced)
                 status.working.isEmpty() -> stringResource(R.string.no_connection)
-                else -> stringResource(R.string.synced, displayDateTime(status.time), status.working.size, status.working.size + status.failed.size)
+                else -> stringResource(R.string.synced, displayDateTime(LocalContext.current, status.time), status.working.size, status.working.size + status.failed.size)
             },
             Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
         )
@@ -243,6 +250,25 @@ fun rememberNotificationQuestion(): () -> Unit {
     return { if (Build.VERSION.SDK_INT >= 33 && !Notifications.allowed(context)) ask.launch(Manifest.permission.POST_NOTIFICATIONS) }
 }
 
+/** Says so if Android does not let Sekera show changes, with a button that helps. */
+@Composable
+fun NotificationWarning(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    var allowed by remember { mutableStateOf(Notifications.allowed(context)) }
+    LifecycleResumeEffect(Unit) {
+        allowed = Notifications.allowed(context)
+        onPauseOrDispose {}
+    }
+    if (allowed) return
+    Column(modifier) {
+        Text(stringResource(R.string.notifications_blocked), color = MaterialTheme.colorScheme.error)
+        // Android shows its question only twice. The settings always work.
+        TextButton({ context.startActivity(Intent(ACTION_APP_NOTIFICATION_SETTINGS).putExtra(EXTRA_APP_PACKAGE, context.packageName)) }) {
+            Text(stringResource(R.string.open_settings))
+        }
+    }
+}
+
 /** [link] is what another app sent, if anything. [joined] gets the group. */
 @Composable
 fun JoinScreen(app: SekeraApp, link: String, back: () -> Unit, joined: (String) -> Unit) {
@@ -298,6 +324,18 @@ suspend fun openFile(context: Context, app: SekeraApp, uri: Uri): OpenedFile = w
     if (Backup.isBackup(text)) return@withContext OpenedFile(R.string.file_is_backup, "backup")
     val groups = app.groups.readUpdateFile(text)
     if (groups.isEmpty()) OpenedFile(R.string.file_not_for_me, null) else OpenedFile(R.string.file_added, "group/${groups.first().id}")
+}
+
+/** Null if the file cannot be read or is too large. */
+suspend fun readTable(context: Context, uri: Uri): CsvImport? = withContext(Dispatchers.IO) {
+    try {
+        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readNBytesUpTo(MAX_FILE + 1) }
+        bytes?.takeIf { it.size <= MAX_FILE }?.let { importCsv(decodeText(it), ::randomId) }
+    } catch (_: java.io.IOException) {
+        null
+    } catch (_: SecurityException) {
+        null
+    }
 }
 
 private fun java.io.InputStream.readNBytesUpTo(limit: Int): ByteArray {

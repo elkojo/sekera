@@ -16,7 +16,7 @@ sealed interface News {
     data class NewMember(override val author: String?, val name: String) : News
 }
 
-/** What the user should hear about after [old] became [new]: only other people's changes, and only entries with a part for the user. */
+/** What the user should hear about after [old] became [new]: every change by other people. */
 fun newsBetween(old: Group, new: Group): List<News> {
     val known = old.operations.mapTo(mutableSetOf()) { it.id }
     val foreign = new.operations.filter { operation ->
@@ -34,13 +34,12 @@ fun newsBetween(old: Group, new: Group): List<News> {
         }
     }
     fun Group.entry(id: String) = state.entries[id] ?: state.incomplete[id]
-    fun Entry.concernsMe() = new.me == null || (paidBy + splitBetween).any { it.member == new.me }
 
     return members.map { (id, author) -> News.NewMember(author, new.nameOf(id)) } + authors.mapNotNull { (id, author) ->
         val before = old.entry(id)
         val after = new.entry(id)
         when {
-            before == after || (before?.concernsMe() != true && after?.concernsMe() != true) -> null
+            before == after -> null
             before == null -> News.Added(author, after!!)
             after == null -> News.Deleted(author, before)
             else -> News.Changed(author, after)

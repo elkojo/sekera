@@ -65,6 +65,59 @@ class EntryFormTest {
     }
 
     @Test
+    fun amountCanBeASum() {
+        val form = EntryForm.new(group()).copy(amount = "12,50 + 3 × 4")
+        assertEquals(true, form.isSum)
+        assertEquals(2450, form.toEntry()!!.amount)
+        assertEquals(false, form.copy(amount = "12").isSum)
+        assertEquals(Problem.AMOUNT, form.copy(amount = "12 + ").problem)
+    }
+
+    @Test
+    fun whatTheBankChargedReplacesTheRate() {
+        val form = EntryForm.new(group()).copy(amount = "10", currency = eur, rate = "24").withCharged("251,37")
+        val entry = form.toEntry()!!
+        assertEquals(25137, entry.conversion!!.amount)
+        assertEquals("25.137", entry.conversion!!.rate)
+        assertEquals(entry, EntryForm.edit(group(Change.SetEntry(entry)), entry).toEntry())
+        assertEquals(Problem.RATE, form.withCharged("x").problem)
+        assertEquals(24000, form.withTypedRate("24").converted)
+    }
+
+    @Test
+    fun restGoesToOnePerson() {
+        val form = EntryForm.new(group()).copy(amount = "100", splitMode = SplitMode.EXACT, sharing = setOf("a", "b"), exact = mapOf("a" to "30", "b" to "50", "c" to "7"))
+        assertEquals(2000, form.left)
+        assertEquals(listOf(Part("a", 5000), Part("b", 5000)), form.withRestFor("a").toEntry()!!.splitBetween)
+        assertEquals(listOf(3000L, 5000L, 2000L), form.withRestFor("c").toEntry()!!.splitBetween.map { it.value })
+    }
+
+    @Test
+    fun copyIsANewEntry() {
+        val entry = EntryForm.new(group()).copy(amount = "10", currency = eur, rate = "24.5", note = "Beer").toEntry()!!
+        val copy = EntryForm.copyOf(group(Change.SetEntry(entry)), entry, now = 5)
+        assertNull(copy.basedOn)
+        assertEquals(entry.copy(id = copy.id, time = 5), copy.toEntry()!!)
+        assertEquals(false, copy.id == entry.id)
+    }
+
+    @Test
+    fun samePeopleInANewGroup() {
+        val start = NewGroup.like(group(Change.SetMember(Member("c", "Cyril", active = false)), weightOfB = 2))
+        assertEquals(listOf("Anna" to 1L, "Bob" to 2L), start.members.map { it.name to it.weight })
+        assertEquals("Anna", start.members.single { it.id == start.me }.name)
+        assertEquals(true, start.members.none { it.id in setOf("a", "b") })
+    }
+
+    @Test
+    fun tablesInAnyEncoding() {
+        for (charset in listOf(Charsets.UTF_8, Charsets.UTF_16LE, Charsets.UTF_16BE)) {
+            assertEquals("Oběd", decodeText("\uFEFFOběd".toByteArray(charset)).removePrefix("\uFEFF"))
+        }
+        assertEquals("", decodeText(ByteArray(0)))
+    }
+
+    @Test
     fun repaymentFromASuggestion() {
         val form = EntryForm.repayment(group(), Payment("b", "a", 3000))
         val entry = form.toEntry()!!

@@ -186,4 +186,42 @@
     <string name="update_failed">GitHub could not be reached, or the download failed. Try again later.</string>
     <string name="backup_needs_password">This backup has a password. Type it first.</string>
     <string name="backup_open">Without a password, anyone who gets the file can read all your groups, and change the shared ones.</string>
+    <string name="plus">plus</string>
+    <string name="minus">minus</string>
+    <string name="times">times</string>
+    <string name="divided">divided by</string>
+    <string name="all">All</string>
+    <string name="none">None</string>
+    <string name="give_rest">%1$s left. Add it to:</string>
+    <string name="copy">Copy</string>
+    <string name="search">Search entries</string>
+    <string name="clear">Clear</string>
+    <string name="nothing_found">Nothing found.</string>
+    <string name="same_people">New group with the same people</string>
+    <string name="export_csv">Export to CSV</string>
+    <string name="export_saved">Table saved.</string>
+    <string name="import_csv">Import from CSV</string>
+    <string name="import_wrong">This file is not a table that Sekera can read.</string>
+    <plurals name="import_found">
+        <item quantity="one">%d entry found. Check the names, tap the circle next to your own, and give the group a name.</item>
+        <item quantity="other">%d entries found. Check the names, tap the circle next to your own, and give the group a name.</item>
+    </plurals>
+    <string name="import_unreadable">These lines of the file could not be read and will be missing: %1$s</string>
+    <string name="open_settings">Open Android settings</string>
+    <string name="last_check">Last check in the background: %1$s</string>
+    <string name="never_checked">There was no check in the background yet.</string>
+    <string name="battery_help">Android limits Sekera in the background to save battery. If changes arrive late or not at all, allow it to run.</string>
+    <string name="battery_allow">Allow in the background</string>
+    <string name="data">Your data</string>
+    <string name="archive">Archive</string>
+    <string name="unarchive">Bring back from the archive</string>
+    <string name="archived">Archived (%1$d)</string>
+    <string name="total_spent">Spent in total: %1$s</string>
+    <plurals name="entry_count">
+        <item quantity="one">%d entry</item>
+        <item quantity="other">%d entries</item>
+    </plurals>
+    <string name="for_you">for you %1$s</string>
+    <string name="charged">Or what the bank really charged, in %1$s</string>
+    <string name="charged_help">Sekera then works out the rate by itself.</string>
 </resources>

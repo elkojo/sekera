@@ -1,5 +1,6 @@
 package io.github.elkojo.sekera.ui
 
+import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -8,10 +9,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -22,7 +26,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimeInput
 import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,10 +36,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -51,7 +64,7 @@ import sekera.core.Entry
 import sekera.core.Kind
 import sekera.core.Member
 import sekera.core.SplitMode
-import sekera.core.parseAmount
+import sekera.core.formatAmount
 import java.io.IOException
 import java.time.Instant
 import java.time.LocalTime
@@ -86,6 +99,11 @@ private class FormHolder(start: EntryForm, private val group: Group, private val
         form = form.withTypedRate(text)
     }
 
+    fun typeCharged(text: String) {
+        stop()
+        form = form.withCharged(text)
+    }
+
     fun turnAutomaticRates(on: Boolean) {
         automaticRates = on
         settings.automaticRates = on
@@ -105,7 +123,7 @@ private class FormHolder(start: EntryForm, private val group: Group, private val
         request = viewModelScope.launch {
             try {
                 val found = rates.get(form.currency, form.groupCurrency, form.day)
-                form = form.copy(rate = found.rate, rateDate = found.date, rateSource = Rates.SOURCE)
+                form = form.copy(rate = found.rate, charged = "", rateDate = found.date, rateSource = Rates.SOURCE)
             } catch (_: IOException) {
                 // An automatic rate of another day must not pass for the right one.
                 form = form.withTypedRate(form.rate)
@@ -121,7 +139,7 @@ private val decimal = KeyboardOptions(keyboardType = KeyboardType.Decimal)
 @Composable
 fun EntryScreen(
     group: Group, isNew: Boolean, settings: Settings, rates: Rates, start: () -> EntryForm, back: () -> Unit,
-    save: (Entry, basedOn: String?) -> Unit, delete: (id: String, basedOn: String) -> Unit, history: (String) -> Unit,
+    save: (Entry, basedOn: String?) -> Unit, delete: (id: String, basedOn: String) -> Unit, history: (String) -> Unit, copy: (String) -> Unit,
 ) {
     val holder = viewModel { FormHolder(start(), group, settings, rates) }
     val form = holder.form
@@ -143,16 +161,41 @@ fun EntryScreen(
                 listOf(Kind.EXPENSE to R.string.expense, Kind.INCOME to R.string.income, Kind.REPAYMENT to R.string.repayment), form.kind,
             ) { set { copy(kind = it) } }
             form.problem?.takeIf { tried }?.let { Text(stringResource(textOf(it)), Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.error) }
+            var amountFocused by remember { mutableStateOf(false) }
+            // The cursor has to follow a sign that was added with a button.
+            var cursor by remember { mutableStateOf(TextRange(form.amount.length)) }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(form.amount, { set { copy(amount = it) } }, Modifier.weight(1f), label = { Text(stringResource(R.string.amount)) }, singleLine = true, keyboardOptions = decimal)
+                OutlinedTextField(
+                    TextFieldValue(form.amount, cursor), { new -> cursor = new.selection; if (new.text != form.amount) set { copy(amount = new.text.take(200)) } },
+                    Modifier.weight(1f).onFocusChanged { amountFocused = it.isFocused }, label = { Text(stringResource(R.string.amount)) }, singleLine = true, keyboardOptions = decimal,
+                    supportingText = if (form.isSum) ({ Text("= " + display(form.total!!, form.currency)) }) else null,
+                )
                 val recent = remember { listOf(form.groupCurrency.code) + group.state.entries.values.sortedByDescending { it.time }.map { it.currency }.distinct() }
                 CurrencyButton(form.currency, recent, choose = holder::chooseCurrency)
+            }
+            // The number keyboards of most phones have no such keys.
+            if (amountFocused) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                for ((sign, name) in listOf("+" to R.string.plus, "−" to R.string.minus, "×" to R.string.times, "÷" to R.string.divided)) {
+                    val description = stringResource(name)
+                    TextButton(
+                        {
+                            val text = form.amount.trimEnd() + " $sign "
+                            set { copy(amount = text) }
+                            cursor = TextRange(text.length)
+                        },
+                        Modifier.semantics { contentDescription = description }, enabled = form.amount.trimEnd().lastOrNull()?.isDigit() == true,
+                    ) { Text(sign, style = MaterialTheme.typography.titleLarge) }
+                }
             }
             if (form.isForeign) {
                 OutlinedTextField(
                     form.rate, holder::typeRate, Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = decimal,
                     label = { Text(stringResource(R.string.rate, form.groupCurrency.code, form.currency.code)) },
-                    supportingText = { form.converted?.let { Text("= " + display(it, form.groupCurrency)) } },
+                    supportingText = { form.converted?.takeIf { form.charged.isBlank() }?.let { Text("= " + display(it, form.groupCurrency)) } },
+                )
+                OutlinedTextField(
+                    form.charged, holder::typeCharged, Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = decimal,
+                    label = { Text(stringResource(R.string.charged, form.groupCurrency.code)) }, supportingText = { Text(stringResource(R.string.charged_help)) },
                 )
                 AutomaticRates(holder)
             }
@@ -173,6 +216,7 @@ fun EntryScreen(
             if (!isNew) {
                 Row(Modifier.fillMaxWidth().padding(top = 16.dp), Arrangement.SpaceBetween) {
                     TextButton({ history(form.id) }) { Text(stringResource(R.string.history)) }
+                    TextButton({ copy(form.id) }) { Text(stringResource(R.string.copy)) }
                     TextButton({ form.basedOn?.let { delete(form.id, it) } }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
                 }
             }
@@ -219,7 +263,7 @@ private fun textOf(problem: Problem) = when (problem) {
 private fun Payers(form: EntryForm, members: List<Member>, set: (EntryForm.() -> EntryForm) -> Unit) {
     Heading(stringResource(if (form.kind == Kind.INCOME) R.string.received_by else R.string.paid_by))
     if (!form.severalPayers) {
-        People(members, form.payer, stringResource(R.string.several_people), { set { copy(severalPayers = true, paid = listOfNotNull(payer?.let { it to amount }).toMap()) } }) {
+        People(members, form.payer, stringResource(R.string.several_people), { set { copy(severalPayers = true, paid = listOfNotNull(payer?.let { it to (total?.let { sum -> formatAmount(sum, currency) } ?: "") }).toMap()) } }) {
             set { copy(payer = it) }
         }
         return
@@ -234,11 +278,16 @@ private fun Payers(form: EntryForm, members: List<Member>, set: (EntryForm.() ->
     Sum(form.paidTotal, form)
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Shares(form: EntryForm, members: List<Member>, set: (EntryForm.() -> EntryForm) -> Unit) {
     Heading(stringResource(R.string.split))
     Choice(listOf(SplitMode.EQUAL to R.string.equally, SplitMode.WEIGHT to R.string.by_weight, SplitMode.EXACT to R.string.exactly), form.splitMode) {
         set { copy(splitMode = it) }
+    }
+    if (members.size > 2) Row {
+        TextButton({ set { copy(sharing = members.filter { it.active }.map { it.id }.toSet()) } }) { Text(stringResource(R.string.all)) }
+        TextButton({ set { copy(sharing = emptySet()) } }) { Text(stringResource(R.string.none)) }
     }
     val shares = remember(form) { form.toEntry()?.shares()?.associate { it.member to it.value }.orEmpty() }
     for (member in members) {
@@ -250,13 +299,29 @@ private fun Shares(form: EntryForm, members: List<Member>, set: (EntryForm.() ->
             ) {
                 Checkbox(included, null)
                 Text(member.name, Modifier.padding(start = 12.dp).weight(1f))
-                if (form.splitMode != SplitMode.EXACT) shares[member.id]?.let { Text(display(it, form.currency), style = MaterialTheme.typography.bodyMedium) }
             }
-            if (included && form.splitMode == SplitMode.WEIGHT) AmountField(form.weights[member.id].orEmpty(), member.name) { set { copy(weights = weights + (member.id to it)) } }
+            val weight = stringResource(R.string.weight)
+            if (included && form.splitMode == SplitMode.WEIGHT) {
+                OutlinedTextField(
+                    form.weights[member.id].orEmpty(), { set { copy(weights = weights + (member.id to it)) } },
+                    Modifier.padding(start = 8.dp).width(80.dp).semantics { contentDescription = "$weight, ${member.name}" },
+                    singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text(weight, maxLines = 1) },
+                )
+            }
+            // What comes out is last in the line, after what was typed.
+            if (form.splitMode != SplitMode.EXACT) shares[member.id]?.let {
+                Text(display(it, form.currency), Modifier.padding(start = 8.dp).widthIn(min = 96.dp), textAlign = TextAlign.End, style = MaterialTheme.typography.bodyMedium)
+            }
             if (included && form.splitMode == SplitMode.EXACT) AmountField(form.exact[member.id].orEmpty(), member.name) { set { copy(exact = exact + (member.id to it)) } }
         }
     }
-    if (form.splitMode == SplitMode.EXACT) Sum(form.exactTotal, form)
+    if (form.splitMode != SplitMode.EXACT) return
+    Sum(form.exactTotal, form)
+    if (form.left <= 0) return
+    Text(stringResource(R.string.give_rest, display(form.left, form.currency)), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (member in members) AssistChip({ set { withRestFor(member.id) } }, { Text(member.name) })
+    }
 }
 
 @Composable
@@ -266,7 +331,7 @@ private fun AmountField(value: String, label: String, change: (String) -> Unit) 
 
 @Composable
 private fun Sum(sum: Long, form: EntryForm) {
-    val total = parseAmount(form.amount, form.currency) ?: 0
+    val total = form.total ?: 0
     Text(
         stringResource(R.string.sum_of, display(sum, form.currency), display(total, form.currency)), Modifier.padding(top = 8.dp),
         color = if (sum == total) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
@@ -283,11 +348,35 @@ private fun People(members: List<Member>, chosen: String?, extra: String? = null
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+private fun TimeButton(time: Long, choose: (Long) -> Unit) {
+    val context = LocalContext.current
+    var open by remember { mutableStateOf(false) }
+    TextButton({ open = true }) { Text(displayTime(context, time)) }
+    if (!open) return
+    val local = Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault())
+    val state = rememberTimePickerState(local.hour, local.minute, DateFormat.is24HourFormat(context))
+    AlertDialog(
+        onDismissRequest = { open = false },
+        confirmButton = {
+            TextButton({
+                open = false
+                choose(local.withHour(state.hour).withMinute(state.minute).toInstant().toEpochMilli())
+            }) { Text(stringResource(R.string.save)) }
+        },
+        dismissButton = { TextButton({ open = false }) { Text(stringResource(R.string.cancel)) } },
+        // The version for typing fits on every screen, also with large text.
+        text = { TimeInput(state) },
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 private fun DateButton(time: Long, choose: (Long) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.date))
         TextButton({ open = true }) { Text(displayDate(time)) }
+        TimeButton(time, choose)
     }
     if (!open) return
     val local = Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault())

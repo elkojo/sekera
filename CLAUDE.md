@@ -2,9 +2,9 @@
 
 A free and open source app for splitting group expenses. It has sharing and notifications, and nobody has to run a server. In Czech, "mít sekeru" (to have an axe) means to owe money.
 
-Revision R10, 2027-01-01. This file must keep the name `CLAUDE.md` so that Claude Code loads it. All other project documents use `_R00`, `_R01`, and so on.
+Revision R11, 2027-01-01. This file must keep the name `CLAUDE.md` so that Claude Code loads it. All other project documents use `_R00`, `_R01`, and so on.
 
-**Status:** Phases 1 to 3 are done: groups can be shared between phones. Phase 3 was tested on two emulators, not yet on real phones. The relay test of Phase 0 runs until 2027-01-14, see `docs/Relay_Test_R00.md`. Early test versions are published on Zapstore, so that the owner can install them easily. Next: try sharing on real phones, then the rest of Phase 4.
+**Status:** Phases 1 to 3 are done: groups can be shared between phones. Phase 3 was tested on two emulators, not yet on real phones. The relay test of Phase 0 runs until 2027-01-14, see `docs/Relay_Test_R00.md`. Early test versions are published on Zapstore, so that the owner can install them easily. CSV import and export exist since 0.4.0. Next: try sharing on real phones, then the rest of Phase 4.
 
 ## Decisions
 
@@ -30,6 +30,7 @@ Chosen by the owner on 2026-12-31. Do not reopen them without a new reason.
 | Text size | 85, 100, 115, 130 or 150 %, multiplied with the Android font size |
 | App updates | For people without Zapstore: check never (default), every day, week or month, or on demand. Downloads and installs from within the app. |
 | Backup password | Optional, and of any length |
+| Main screen | A gear opens the settings, which also hold backup and import. "Join" is a tinted button. |
 
 ### Defaults chosen by Claude, not yet confirmed by the owner
 
@@ -63,6 +64,8 @@ Join a group, see balances, add and edit entries, mark as paid.
 
 ### Later, only if asked for
 
+The rolling list of ideas is `docs/Feature_Ideas_R03.md`, or its latest revision. Nothing in it is decided.
+
 Recurring expenses, receipt photos, categories and statistics, switching debt minimization off, UnifiedPush, Tor.
 
 ### Never
@@ -92,6 +95,7 @@ A group is a set of immutable operations. The current state is calculated from t
 - 1 BTC = 100,000,000 SAT. `SAT` is our own code, not an ISO 4217 code.
 - An entry in a foreign currency stores the original amount, the rate (as decimal text), the rate's date and source, and the converted amount. Past balances must never move when rates change.
 - Balances are always calculated in the group's default currency.
+- The amount field accepts sums such as `12.50 + 3`. `calculate` uses fractions and rounds once at the end.
 - **Never round the shares of single entries.** Store the total and whole-number weights, calculate shares in millionths of the smallest unit, and round only the final balances (largest remainder, sum stays zero). Shares are rounded to whole units only for display.
   - Rounding every entry leaves several tiny suggested payments that nobody owes. Rounding once at the end does not.
 - Who pays whom: repeatedly match the largest debtor with the largest creditor. This needs at most n - 1 transfers. The true minimum is NP-hard and not needed.
@@ -148,9 +152,12 @@ Rejected alternatives:
 
 ### Notifications
 
-- **Interval:** off, 15 min, 30 min, 1 h, 3 h, 6 h, 12 h or 24 h. The default is 15 min. This uses WorkManager, whose minimum is 15 min. Android may delay checks to save battery, and the settings screen must say so.
-- **Instant (opt-in):** a foreground service of type `specialUse` keeps a relay connection open. Ask for the battery exemption only when the user turns this on.
-- Notify about: a new, changed or deleted entry that affects me, a repayment to me, a new member. Never about my own changes. Imports and first sync give one summary at most.
+- **Interval:** off, 15 min, 30 min, 1 h, 3 h, 6 h, 12 h or 24 h. The default is 15 min. This uses WorkManager, whose minimum is 15 min. A check every 5 min was tried and left out by the owner on 2027-01-01: Android delayed it to 9 min, and instant mode is better for that. Android may delay checks to save battery, and the settings screen must say so.
+- The settings show the last check in the background, and offer the battery exemption if Android limits the app. The owner wants this only there, not as a question while sharing. Without that, changes may only arrive when the app is opened.
+- **Instant (opt-in):** a foreground service of type `specialUse` keeps a relay connection open. Turning it on asks for the battery exemption.
+- Notify about every new, changed or deleted entry and every new member, also if it does not affect me (decided by the owner on 2027-01-01). Never about my own changes. Imports and first sync give one summary at most.
+- Only the group on the screen gives no notification. It shows a message at the bottom instead. Opening a group removes its notifications.
+- Storing and announcing received changes must not be interrupted. Before 0.4.0 Android could stop a sync in between, and then nobody ever heard of the change.
 - Notifications are created on the phone after decryption. No content goes through a push service.
 
 ### Exchange rates
@@ -174,7 +181,9 @@ Rejected alternatives:
 
 ### Import
 
-The file format is described in `CLAUDE.local.md`, which is private and not in git.
+- `exportCsv` and `importCsv` are in `core`. An import always makes a new group, so that it can never damage an existing one. The user checks the names first.
+- Texts that a spreadsheet would run as a formula get a `'` in front. The import removes it again.
+- Besides our own table, the import reads one other format. It is described in `CLAUDE.local.md`, which is private and not in git.
 
 ## Technology
 
@@ -188,6 +197,7 @@ The file format is described in `CLAUDE.local.md`, which is private and not in g
 - Android's own backup and phone transfer are switched off, because two phones must never share a device ID.
 - The icon is drawn twice: `metadata/icon.svg` (`icon.png` is made from it) and `ic_bill.xml`. Change both together. Themed icons show only the axe. `ic_notification.xml` is a simpler axe, made for the status bar.
 - Appearance: system, light or dark, chosen in the settings. The default is system.
+- Archived groups are only hidden on this phone. They still sync, but give no notifications. The list is in the settings, not in the backup.
 - Use `AddButton` for floating buttons. The usual Compose variant hides its text from screen readers.
 - All texts exist in `values` (English) and `values-cs` (Czech). Change both together.
 - Nostr: [Quartz](https://github.com/vitorpamplona/quartz) (MIT), behind our own small interface so that it can be replaced.
@@ -275,7 +285,7 @@ Sync tests use a fake relay that drops, repeats, delays and reorders events. A b
 ## Distribution
 
 - **Zapstore:** follow the owner's Zapstore playbook (see the global notes). The owner does the claim and publish steps. Never ask for keystores, passwords, `nsec` or `.env`.
-- **Every change for the owner is a new version:** raise `versionCode` by 1 and `versionName`, commit, push, then push the tag `vX.Y.Z`. GitHub Actions tests, builds, signs and attaches the APK. `zsp` said that Zapstore now picks up new GitHub releases by itself. Until that is seen to work, the owner runs `zsp publish`. The proof of ownership expires on 2028-12-30. Fixes raise the last number, new features the middle one.
+- **Every change for the owner is a new version:** raise `versionCode` by 1 and `versionName`, commit, push, then push the tag `vX.Y.Z`. GitHub Actions tests, builds, signs and attaches the APK. `zsp` said that Zapstore now picks up new GitHub releases by itself. Until that is seen to work, the owner runs `zsp publish`. For 0.3.0 nothing had happened 15 minutes after the release, then the owner published it by hand (two confirmations in Amber). The proof of ownership expires on 2028-12-30. Fixes raise the last number, new features the middle one.
 - Published data must stay readable. From the first published version on, every change of the database or the operation format needs a conversion and a test for it.
 - The release build is shrunk by R8 and holds only 64-bit ARM code. To try it on an emulator: `./gradlew :android:assembleRelease -Pabi=x86_64`. The debug build can hide problems that only shrinking causes.
 - **Direct APK:** the same signed APK file is attached to the GitHub Release, with its SHA-256 checksum. Always use the same signing key, otherwise Android refuses the update.

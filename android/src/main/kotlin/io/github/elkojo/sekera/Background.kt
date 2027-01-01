@@ -35,7 +35,9 @@ import java.util.concurrent.TimeUnit
 /** Syncs all groups. Android runs it when there is a network. */
 class SyncWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
-        val synced = (applicationContext as SekeraApp).syncer.sync()
+        val app = applicationContext as SekeraApp
+        val synced = app.syncer.sync()
+        if (synced) app.settings.lastCheck = System.currentTimeMillis()
         return if (synced || runAttemptCount >= 5) Result.success() else Result.retry()
     }
 }
@@ -80,7 +82,7 @@ object Background {
     private const val UPDATE = "update"
     private val online = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
-    /** Checks for changes every [minutes]. 0 turns it off. */
+    /** Checks for changes every [minutes]. 0 turns it off. Android does not repeat work more often than every 15 minutes. */
     fun schedule(context: Context, minutes: Int) {
         val manager = WorkManager.getInstance(context)
         if (minutes == 0) {

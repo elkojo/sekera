@@ -11,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.elkojo.sekera.Group
@@ -29,7 +30,7 @@ fun HistoryScreen(group: Group, id: String, back: () -> Unit, restore: (Entry, l
                 else -> R.string.was_changed
             }
             Column(Modifier.padding(vertical = 8.dp)) {
-                Text(listOfNotNull(stringResource(what), group.authorOf(version.device), displayDateTime(version.time)).joinToString(" · "), Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.primary)
+                Text(listOfNotNull(stringResource(what), group.authorOf(version.device), displayDateTime(LocalContext.current, version.time)).joinToString(" · "), Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.primary)
                 if (version.conflict) Text(stringResource(R.string.conflict), Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error)
                 if (entry != null) EntryItem(group, entry)
                 if (entry != null && entry != versions.last().entry) {

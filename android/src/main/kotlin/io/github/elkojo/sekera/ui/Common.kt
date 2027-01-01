@@ -1,5 +1,8 @@
 package io.github.elkojo.sekera.ui
 
+import android.content.Context
+import android.text.format.DateFormat
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,8 +16,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -47,10 +52,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -65,6 +73,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.util.Date
 
 /** "1 234,50 CZK", written the way the phone's language does it. */
 fun display(amount: Long, currency: Currency): String {
@@ -77,12 +86,14 @@ fun display(amount: Long, currency: Currency): String {
 fun displayDate(time: Long): String =
     DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).format(Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()))
 
+/** In the 12 or 24 hour form that the user chose in Android. */
+fun displayTime(context: Context, time: Long): String = DateFormat.getTimeFormat(context).format(Date(time))
+
 /** [day] is written like "2026-12-31". */
 fun displayDay(day: String): String =
     runCatching { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).format(LocalDate.parse(day)) }.getOrDefault("?")
 
-fun displayDateTime(time: Long): String =
-    DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).format(Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()))
+fun displayDateTime(context: Context, time: Long): String = displayDate(time) + ", " + displayTime(context, time)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -128,6 +139,21 @@ fun Screen(
 fun AddButton(text: String, click: () -> Unit) = ExtendedFloatingActionButton(click) {
     Icon(Icons.Default.Add, null)
     Text(text, Modifier.padding(start = 12.dp))
+}
+
+/** Dark enough for white letters, in the light and in the dark appearance. */
+private val avatarColors = listOf(0xFF1F6B4D, 0xFF8A4B14, 0xFF3D5A9E, 0xFF8E3B63, 0xFF5E5A1B, 0xFF6A4A9C, 0xFF1C6A78, 0xFFA33B32).map { Color(it) }
+
+/** The first letters of a name. The colour comes from the member's ID, so it is the same on all phones. Always shown next to the full name. */
+@Composable
+fun Avatar(member: String, name: String) {
+    val words = name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+    val letters = (if (words.size > 1) listOf(words.first(), words.last()) else words).joinToString("") { it.substring(0, it.offsetByCodePoints(0, 1)) }.uppercase()
+    // Grows with the text size.
+    val size = with(LocalDensity.current) { 36.sp.toDp() }
+    Box(Modifier.size(size).background(avatarColors[member.hashCode().mod(avatarColors.size)], CircleShape).clearAndSetSemantics {}, Alignment.Center) {
+        Text(letters, color = Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+    }
 }
 
 @Composable

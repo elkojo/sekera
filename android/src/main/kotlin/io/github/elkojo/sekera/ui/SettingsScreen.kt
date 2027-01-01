@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -37,8 +38,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.elkojo.sekera.Background
-import io.github.elkojo.sekera.Notifications
 import io.github.elkojo.sekera.R
 import io.github.elkojo.sekera.SekeraApp
 import io.github.elkojo.sekera.Settings
@@ -55,7 +56,7 @@ private fun askToIgnoreBatteryLimits(context: Context) {
 
 /** [toUpdate] scrolls to the new version of the app, which is at the end. */
 @Composable
-fun SettingsScreen(app: SekeraApp, toUpdate: Boolean, back: () -> Unit) {
+fun SettingsScreen(app: SekeraApp, toUpdate: Boolean, back: () -> Unit, backup: () -> Unit, import: () -> Unit) {
     val context = LocalContext.current
     val activity = LocalActivity.current
     val settings = app.settings
@@ -91,7 +92,7 @@ fun SettingsScreen(app: SekeraApp, toUpdate: Boolean, back: () -> Unit) {
             }
 
             Heading(stringResource(R.string.notifications))
-            if (!Notifications.allowed(context)) Text(stringResource(R.string.notifications_blocked), color = MaterialTheme.colorScheme.error)
+            NotificationWarning()
             val intervals = Settings.INTERVALS.map { minutes ->
                 minutes to when {
                     minutes == 0 -> stringResource(R.string.never)
@@ -106,6 +107,13 @@ fun SettingsScreen(app: SekeraApp, toUpdate: Boolean, back: () -> Unit) {
                 if (minutes > 0) askToNotify()
             }
             Text(stringResource(R.string.check_interval_help), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            if (interval > 0) {
+                val last = settings.lastCheck
+                Text(
+                    if (last == 0L) stringResource(R.string.never_checked) else stringResource(R.string.last_check, displayDateTime(context, last)),
+                    Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall,
+                )
+            }
             SwitchRow(stringResource(R.string.instant), stringResource(R.string.instant_help), instant) { on ->
                 instant = on
                 settings.instant = on
@@ -115,9 +123,22 @@ fun SettingsScreen(app: SekeraApp, toUpdate: Boolean, back: () -> Unit) {
                     askToIgnoreBatteryLimits(context)
                 }
             }
+            var limited by remember { mutableStateOf(false) }
+            LifecycleResumeEffect(Unit) {
+                limited = !Background.ignoresBatteryLimits(context)
+                onPauseOrDispose {}
+            }
+            if (limited && (interval > 0 || instant)) {
+                Text(stringResource(R.string.battery_help), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall)
+                TextButton({ askToIgnoreBatteryLimits(context) }) { Text(stringResource(R.string.battery_allow)) }
+            }
 
             Heading(stringResource(R.string.rates))
             SwitchRow(stringResource(R.string.automatic_rates), stringResource(R.string.automatic_rates_help), rates) { rates = it; settings.automaticRates = it }
+
+            Heading(stringResource(R.string.data))
+            OutlinedButton(backup, Modifier.fillMaxWidth()) { Text(stringResource(R.string.backup)) }
+            OutlinedButton(import, Modifier.fillMaxWidth()) { Text(stringResource(R.string.import_csv)) }
 
             Heading(stringResource(R.string.updates))
             AppUpdates(app, messages, askToNotify)

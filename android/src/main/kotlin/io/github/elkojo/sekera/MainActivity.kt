@@ -46,13 +46,8 @@ class MainActivity : ComponentActivity() {
         setContent { SekeraUi(app, incoming) }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                app.visible = true
                 app.updateInstant()
-                try {
-                    app.syncer.live.collect {}
-                } finally {
-                    app.visible = false
-                }
+                app.syncer.live.collect {}
             }
         }
     }

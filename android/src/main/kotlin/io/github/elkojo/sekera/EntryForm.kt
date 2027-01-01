@@ -7,9 +7,11 @@ import sekera.core.Kind
 import sekera.core.Part
 import sekera.core.Payment
 import sekera.core.SplitMode
+import sekera.core.calculate
 import sekera.core.convert
 import sekera.core.formatAmount
 import sekera.core.parseAmount
+import sekera.core.rateOf
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -25,6 +27,8 @@ data class EntryForm(
     val amount: String,
     val currency: Currency,
     val rate: String,
+    /** What the bank really took, in the group's currency. If it is filled in, it replaces [rate]. */
+    val charged: String,
     /** "manual", or the service that the rate came from. */
     val rateSource: String,
     /** The day of the rate. Null means the day of the entry. */
@@ -43,12 +47,22 @@ data class EntryForm(
     enum class Problem { AMOUNT, RATE, PAYER, PAID_TOTAL, RECEIVER, NOBODY, WEIGHTS, EXACT_TOTAL }
 
     val isForeign get() = currency != groupCurrency
-    val total: Long? get() = parseAmount(amount, currency)?.takeIf { it > 0 }
-    val converted: Long? get() = total?.let { convert(it, currency, groupCurrency, plainRate) }
+    /** The amount can be a sum such as "12.50 + 3". */
+    val total: Long? get() = calculate(amount, currency)?.takeIf { it > 0 }
+    val isSum get() = total != null && parseAmount(amount, currency) == null
+    private val chargedAmount get() = parseAmount(charged, groupCurrency)?.takeIf { it > 0 }
+    val converted: Long? get() = if (charged.isNotBlank()) chargedAmount else total?.let { convert(it, currency, groupCurrency, plainRate) }
     val paidTotal: Long get() = paid.values.sumOf { parseAmount(it, currency) ?: 0 }
     val exactTotal: Long get() = sharing.sumOf { parseAmount(exact[it].orEmpty(), currency) ?: 0 }
+    /** What nobody has been given yet, with exact amounts. */
+    val left: Long get() = (total ?: 0) - exactTotal
     val day: LocalDate get() = Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()).toLocalDate()
-    private val plainRate get() = rate.trim().replace(',', '.')
+    private val plainRate: String
+        get() {
+            val total = total
+            val charged = chargedAmount
+            return if (total != null && charged != null) rateOf(total, currency, charged, groupCurrency) else rate.trim().replace(',', '.')
+        }
 
     val problem: Problem?
         get() = when {
@@ -71,7 +85,13 @@ data class EntryForm(
 
     private fun weightOf(member: String) = weights[member]?.trim()?.toLongOrNull()?.takeIf { it in 1..1000 }
 
-    fun withTypedRate(text: String) = copy(rate = text, rateSource = MANUAL, rateDate = null)
+    fun withTypedRate(text: String) = copy(rate = text, charged = "", rateSource = MANUAL, rateDate = null)
+
+    fun withCharged(text: String) = copy(charged = text, rateSource = MANUAL, rateDate = null)
+
+    /** Adds what is [left] to the share of [member]. */
+    fun withRestFor(member: String) =
+        copy(sharing = sharing + member, exact = exact + (member to formatAmount((if (member in sharing) parseAmount(exact[member].orEmpty(), currency) ?: 0 else 0) + left, currency)))
 
     /** Null while there is a [problem]. */
     fun toEntry(): Entry? {
@@ -107,7 +127,7 @@ data class EntryForm(
             val members = group.activeMembers
             return EntryForm(
                 id = randomId(), basedOn = null, groupCurrency = group.currency!!, kind = Kind.EXPENSE, note = "", amount = "",
-                currency = group.currency!!, rate = "", rateSource = MANUAL, rateDate = null, time = now, severalPayers = false,
+                currency = group.currency!!, rate = "", charged = "", rateSource = MANUAL, rateDate = null, time = now, severalPayers = false,
                 payer = group.me?.takeIf { me -> members.any { it.id == me } }, paid = emptyMap(), receiver = null,
                 splitMode = if (members.all { it.weight == 1L }) SplitMode.EQUAL else SplitMode.WEIGHT,
                 sharing = members.map { it.id }.toSet(), weights = defaultWeights(group), exact = emptyMap(),
@@ -134,6 +154,10 @@ data class EntryForm(
                 exact = if (entry.splitMode == SplitMode.EXACT) between.associate { it.member to formatAmount(it.value, currency) } else emptyMap(),
             )
         }
+
+        /** A new entry that starts with everything from [entry], except the time. */
+        fun copyOf(group: Group, entry: Entry, now: Long = System.currentTimeMillis()): EntryForm =
+            edit(group, entry).copy(id = randomId(), basedOn = null, time = now)
 
         private fun defaultWeights(group: Group) = group.state.members.values.associate { it.id to "${it.weight}" }
 

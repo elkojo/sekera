@@ -21,6 +21,21 @@ class Settings(context: Context) {
         get() = values.getInt("check_interval", 15)
         set(value) = values.edit { putInt("check_interval", value) }
 
+    /** When the last check in the background reached a relay. 0 if never. */
+    var lastCheck: Long
+        get() = values.getLong("last_check", 0)
+        set(value) = values.edit { putLong("last_check", value) }
+
+    private var currentArchived by mutableStateOf(values.getStringSet("archived", null).orEmpty().toSet())
+
+    /** Groups that the user of this phone no longer needs every day. */
+    var archived: Set<String>
+        get() = currentArchived
+        set(value) {
+            currentArchived = value
+            values.edit { putStringSet("archived", value) }
+        }
+
     var instant: Boolean
         get() = values.getBoolean("instant", false)
         set(value) = values.edit { putBoolean("instant", value) }

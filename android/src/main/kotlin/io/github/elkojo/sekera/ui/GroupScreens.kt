@@ -16,13 +16,18 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,12 +37,14 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +53,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -55,8 +64,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.elkojo.sekera.Group
+import io.github.elkojo.sekera.NewGroup
 import io.github.elkojo.sekera.R
 import io.github.elkojo.sekera.randomId
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
 import sekera.core.Change
 import sekera.core.Currency
 import sekera.core.Entry
@@ -64,7 +76,11 @@ import sekera.core.IGNORED_LEFTOVER
 import sekera.core.Kind
 import sekera.core.Member
 import sekera.core.Payment
+import sekera.core.effectOn
+import sekera.core.formatAmount
 import sekera.core.suggestPayments
+import sekera.core.totalSpent
+import java.text.Normalizer
 
 @Composable
 private fun myBalance(group: Group): String {
@@ -79,36 +95,45 @@ private fun myBalance(group: Group): String {
 
 @Composable
 fun GroupListScreen(
-    groups: Collection<Group>, open: (String) -> Unit, create: () -> Unit, join: () -> Unit, settings: () -> Unit, backup: () -> Unit,
-    check: (suspend () -> Int)?, messages: SnackbarHostState = remember { SnackbarHostState() },
+    groups: Collection<Group>, open: (String) -> Unit, create: () -> Unit, join: () -> Unit, settings: () -> Unit,
+    archived: Set<String>, check: (suspend () -> Int)?, messages: SnackbarHostState = remember { SnackbarHostState() },
 ) = Screen(
     stringResource(R.string.app_name), back = null,
     actions = {
-        var menu by remember { mutableStateOf(false) }
-        TextButton(join) { Text(stringResource(R.string.join_group)) }
-        IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.more)) }
-        DropdownMenu(menu, { menu = false }) {
-            DropdownMenuItem({ Text(stringResource(R.string.settings)) }, { menu = false; settings() })
-            DropdownMenuItem({ Text(stringResource(R.string.backup)) }, { menu = false; backup() })
-        }
+        FilledTonalButton(join, contentPadding = PaddingValues(16.dp, 4.dp)) { Text(stringResource(R.string.join_group), style = MaterialTheme.typography.titleMedium) }
+        IconButton(settings) { Icon(Icons.Default.Settings, stringResource(R.string.settings)) }
     },
     floating = { AddButton(stringResource(R.string.new_group), create) },
     snackbar = { SnackbarHost(messages) },
     tagline = stringResource(R.string.tagline),
 ) { padding ->
+    var showOld by rememberSaveable { mutableStateOf(false) }
     if (groups.isEmpty()) Text(stringResource(R.string.no_groups), Modifier.padding(padding).padding(24.dp))
     PullToCheck(check, messages, Modifier.padding(top = padding.calculateTopPadding()).fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
-            items(groups.sortedByDescending { it.lastChange }, key = { it.id }) { group ->
-                ListItem(
-                    headlineContent = { Text(group.name) },
-                    supportingContent = { Text(myBalance(group)) },
-                    modifier = Modifier.clickable { open(group.id) },
-                )
-                HorizontalDivider()
+            if (groups.any { it.shared && !it.lostAccess && !it.muted && it.id !in archived }) item { NotificationWarning(Modifier.padding(16.dp, 8.dp)) }
+            val (old, current) = groups.sortedByDescending { it.lastChange }.partition { it.id in archived }
+            items(current, key = { it.id }) { GroupItem(it, open) }
+            if (old.isEmpty()) return@LazyColumn
+            item(key = "archived") {
+                TextButton({ showOld = !showOld }, Modifier.padding(8.dp)) {
+                    Text(stringResource(R.string.archived, old.size))
+                    Icon(if (showOld) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, null)
+                }
             }
+            if (showOld) items(old, key = { it.id }) { GroupItem(it, open) }
         }
     }
+}
+
+@Composable
+private fun GroupItem(group: Group, open: (String) -> Unit) {
+    ListItem(
+        headlineContent = { Text(group.name) },
+        supportingContent = { Text(myBalance(group)) },
+        modifier = Modifier.clickable { open(group.id) },
+    )
+    HorizontalDivider()
 }
 
 @Composable
@@ -116,8 +141,9 @@ fun GroupScreen(
     group: Group, back: () -> Unit, edit: () -> Unit, deleted: () -> Unit,
     share: () -> Unit, remove: () -> Unit, setMe: (List<Change>, String) -> Unit,
     openEntry: (String) -> Unit, newEntry: () -> Unit, markPaid: (Payment) -> Unit, check: (suspend () -> Int)?,
+    archived: Boolean, archive: (Boolean) -> Unit, samePeople: () -> Unit, export: () -> Unit, news: Flow<String>, messages: SnackbarHostState,
 ) {
-    val messages = remember { SnackbarHostState() }
+    LaunchedEffect(news) { news.collectLatest { messages.showSnackbar(it, duration = SnackbarDuration.Long) } }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var menu by remember { mutableStateOf(false) }
     var asking by remember { mutableStateOf(false) }
@@ -130,6 +156,11 @@ fun GroupScreen(
             IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.more)) }
             DropdownMenu(menu, { menu = false }) {
                 DropdownMenuItem({ Text(stringResource(R.string.deleted_entries)) }, { menu = false; deleted() })
+                DropdownMenuItem({ Text(stringResource(if (archived) R.string.unarchive else R.string.archive)) }, { menu = false; archive(!archived) })
+                if (group.currency != null) {
+                    DropdownMenuItem({ Text(stringResource(R.string.same_people)) }, { menu = false; samePeople() })
+                    DropdownMenuItem({ Text(stringResource(R.string.export_csv)) }, { menu = false; export() }, enabled = group.state.entries.isNotEmpty())
+                }
                 // Otherwise this is on the edit screen, which needs the group's data.
                 if (group.currency == null) DropdownMenuItem({ Text(stringResource(R.string.remove_group)) }, { menu = false; asking = true })
             }
@@ -205,11 +236,57 @@ fun WhoAreYouDialog(group: Group, close: () -> Unit, choose: (List<Change>, Stri
 private fun Warning(text: String) = Text(text, Modifier.padding(16.dp, 8.dp), color = MaterialTheme.colorScheme.error)
 
 @Composable
+private fun balanceColor(balance: Long) = when {
+    balance > IGNORED_LEFTOVER -> MaterialTheme.colorScheme.primary
+    balance < -IGNORED_LEFTOVER -> MaterialTheme.colorScheme.error
+    else -> MaterialTheme.colorScheme.onSurfaceVariant
+}
+
+/** The two numbers that people open a group for. */
+@Composable
+private fun Summary(group: Group, entries: Int) {
+    val currency = group.currency ?: return
+    if (entries == 0) return
+    Column(Modifier.fillMaxWidth().padding(16.dp, 12.dp)) {
+        if (group.me != null) Text(myBalance(group), style = MaterialTheme.typography.titleLarge, color = balanceColor(group.balances[group.me] ?: 0))
+        Text(
+            stringResource(R.string.total_spent, display(group.state.totalSpent(), currency)) + " · " + pluralStringResource(R.plurals.entry_count, entries, entries),
+            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+    HorizontalDivider()
+}
+
+/** With fewer entries a search field would only be in the way. */
+private const val SEARCH_FROM = 10
+
+/** Every word has to appear in the purpose, a name, the amount or the currency. */
+private fun matches(group: Group, entry: Entry, search: String): Boolean {
+    if (search.isBlank()) return true
+    val amount = formatAmount(entry.amount, Currency.of(entry.currency)!!)
+    val text = (listOf(entry.note, amount, amount.replace('.', ','), entry.currency) + (entry.paidBy + entry.splitBetween).map { group.nameOf(it.member) }).joinToString("\n")
+    return search.trim().split(Regex("\\s+")).all { plain(text).contains(plain(it)) }
+}
+
+/** So that "obed" finds "Oběd". */
+private fun plain(text: String) = Normalizer.normalize(text, Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase()
+
+@Composable
 private fun Entries(group: Group, open: (String) -> Unit) {
     val entries = remember(group) { (group.state.entries + group.state.incomplete).values.sortedWith(compareByDescending<Entry> { it.time }.thenBy { it.id }) }
     if (entries.isEmpty() && group.currency != null) Text(stringResource(R.string.no_entries), Modifier.padding(24.dp))
+    var search by rememberSaveable { mutableStateOf("") }
+    val found = remember(entries, search) { entries.filter { matches(group, it, search) } }
     LazyColumn(contentPadding = PaddingValues(bottom = 96.dp)) {
-        items(entries, key = { it.id }) { entry ->
+        item(key = "header") { Summary(group, entries.size) }
+        if (entries.size >= SEARCH_FROM || search.isNotEmpty()) item(key = "search") {
+            OutlinedTextField(
+                search, { search = it }, Modifier.fillMaxWidth().padding(16.dp, 8.dp), singleLine = true, label = { Text(stringResource(R.string.search)) },
+                trailingIcon = if (search.isEmpty()) null else ({ IconButton({ search = "" }) { Icon(Icons.Default.Clear, stringResource(R.string.clear)) } }),
+            )
+            if (found.isEmpty()) Text(stringResource(R.string.nothing_found), Modifier.padding(24.dp))
+        }
+        items(found, key = { it.id }) { entry ->
             EntryItem(group, entry, Modifier.clickable { open(entry.id) })
             HorizontalDivider()
         }
@@ -229,13 +306,23 @@ fun EntryItem(group: Group, entry: Entry, modifier: Modifier = Modifier) {
         },
     )
     val people = if (entry.kind == Kind.REPAYMENT) "$payers → ${group.nameOf(entry.splitBetween.single().member)}" else payers
+    val first = entry.paidBy.first().member
     ListItem(
+        leadingContent = { Avatar(first, group.nameOf(first)) },
         headlineContent = { Text(entry.note.ifEmpty { kind }) },
-        supportingContent = { Text(listOfNotNull(people, kind.takeIf { entry.kind == Kind.INCOME }, displayDate(entry.time)).joinToString(" · ")) },
+        supportingContent = { Text(listOfNotNull(people, kind.takeIf { entry.kind == Kind.INCOME }, displayDateTime(LocalContext.current, entry.time)).joinToString(" · ")) },
         trailingContent = {
             Column(horizontalAlignment = Alignment.End) {
                 Text(display(entry.amount, currency), style = MaterialTheme.typography.titleMedium)
                 if (groupCurrency != null) Text(display(entry.conversion!!.amount, groupCurrency), style = MaterialTheme.typography.bodySmall)
+                val own = group.currency
+                val effect = group.me?.let(entry::effectOn)
+                if (own != null && effect != null) {
+                    Text(
+                        stringResource(R.string.for_you, (if (effect > 0) "+" else "") + display(effect, own)), style = MaterialTheme.typography.bodySmall,
+                        color = if (effect > 0) MaterialTheme.colorScheme.primary else if (effect < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         },
         modifier = modifier,
@@ -248,14 +335,10 @@ private fun Balances(group: Group, markPaid: (Payment) -> Unit) {
     val payments = remember(group) { suggestPayments(group.balances) }
     LazyColumn(contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 96.dp)) {
         items(group.balances.entries.sortedBy { group.nameOf(it.key).lowercase() }, key = { it.key }) { (member, balance) ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), Arrangement.SpaceBetween) {
-                Text(group.nameOf(member))
-                val color = when {
-                    balance > IGNORED_LEFTOVER -> MaterialTheme.colorScheme.primary
-                    balance < -IGNORED_LEFTOVER -> MaterialTheme.colorScheme.error
-                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                }
-                Text((if (balance > 0) "+" else "") + display(balance, currency), color = color)
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                Avatar(member, group.nameOf(member))
+                Text(group.nameOf(member), Modifier.weight(1f))
+                Text((if (balance > 0) "+" else "") + display(balance, currency), color = balanceColor(balance))
             }
         }
         item { Heading(stringResource(R.string.payments)) }
@@ -277,28 +360,29 @@ private const val MAX_NAME = 100
 private data class MemberDraft(val id: String, val name: String = "", val weight: String = "1", val active: Boolean = true)
 
 /** Keeps what was typed when the phone is rotated. */
-private class GroupDraft(group: Group?) : ViewModel() {
+private class GroupDraft(group: Group?, val start: NewGroup?) : ViewModel() {
     var name by mutableStateOf(group?.state?.name.orEmpty())
-    var currency by mutableStateOf(group?.currency ?: Currency.of("EUR")!!)
+    var currency by mutableStateOf(group?.currency ?: start?.currency ?: Currency.of("EUR")!!)
     var members by mutableStateOf(
-        group?.state?.members?.values?.sortedBy { it.name.lowercase() }?.map { MemberDraft(it.id, it.name, "${it.weight}", it.active) }
+        (group?.state?.members?.values ?: start?.members)?.sortedBy { it.name.lowercase() }?.map { MemberDraft(it.id, it.name, "${it.weight}", it.active) }
             ?: List(2) { MemberDraft(randomId()) },
     )
-    var me by mutableStateOf(if (group == null) members.first().id else group.me)
+    var me by mutableStateOf(if (group != null) group.me else if (start != null) start.me else members.first().id)
 }
 
 @Composable
-fun GroupEditScreen(group: Group?, back: () -> Unit, save: (List<Change>, me: String?) -> Unit, remove: (() -> Unit)? = null) {
-    val draft = viewModel { GroupDraft(group) }
+fun GroupEditScreen(group: Group?, back: () -> Unit, save: (List<Change>, me: String?) -> Unit, remove: (() -> Unit)? = null, start: NewGroup? = null) {
+    val draft = viewModel { GroupDraft(group, start) }
+    val imported = draft.start?.entries.orEmpty()
     var asking by remember { mutableStateOf(false) }
     val known = group?.state?.members.orEmpty()
     // Empty lines are ignored for new members, but an existing member needs a name.
-    val used = draft.members.filter { it.name.isNotBlank() || it.id in known }
+    val used = draft.members.filter { m -> m.name.isNotBlank() || m.id in known || imported.isNotEmpty() && draft.start!!.members.any { it.id == m.id } }
     val members = used.mapNotNull { m ->
         m.weight.trim().toLongOrNull()?.takeIf { it in 1..1000 && m.name.isNotBlank() }?.let { Member(m.id, m.name.trim(), it, m.active) }
     }
     val valid = draft.name.isNotBlank() && members.isNotEmpty() && members.size == used.size
-    val currencyFixed = group?.state?.history?.isNotEmpty() == true
+    val currencyFixed = group?.state?.history?.isNotEmpty() == true || imported.isNotEmpty()
 
     fun update(id: String, change: MemberDraft.() -> MemberDraft) {
         draft.members = draft.members.map { if (it.id == id) it.change() else it }
@@ -314,6 +398,7 @@ fun GroupEditScreen(group: Group?, back: () -> Unit, save: (List<Change>, me: St
                             add(Change.SetGroup(draft.name.trim(), draft.currency.code))
                         }
                         members.filter { known[it.id] != it }.forEach { add(Change.SetMember(it)) }
+                        imported.forEach { add(Change.SetEntry(it)) }
                     }
                     save(changes, draft.me?.takeIf { me -> members.any { it.id == me } })
                 },
@@ -322,13 +407,18 @@ fun GroupEditScreen(group: Group?, back: () -> Unit, save: (List<Change>, me: St
         },
     ) { padding ->
         Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(16.dp)) {
+            if (imported.isNotEmpty()) {
+                Text(pluralStringResource(R.plurals.import_found, imported.size, imported.size))
+                val bad = draft.start!!.unreadable
+                if (bad.isNotEmpty()) Text(stringResource(R.string.import_unreadable, bad.take(20).joinToString()), color = MaterialTheme.colorScheme.error)
+            }
             val words = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
             OutlinedTextField(draft.name, { draft.name = it.take(MAX_NAME) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.group_name)) }, singleLine = true, keyboardOptions = words)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.group_currency))
                 CurrencyButton(draft.currency, emptyList(), enabled = !currencyFixed) { draft.currency = it }
             }
-            if (currencyFixed) Text(stringResource(R.string.currency_fixed), style = MaterialTheme.typography.bodySmall)
+            if (currencyFixed && imported.isEmpty()) Text(stringResource(R.string.currency_fixed), style = MaterialTheme.typography.bodySmall)
             Heading(stringResource(R.string.members))
             Text(stringResource(R.string.weight_help), style = MaterialTheme.typography.bodySmall)
             for (member in draft.members) {

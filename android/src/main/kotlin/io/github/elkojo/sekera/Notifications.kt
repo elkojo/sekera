@@ -36,7 +36,19 @@ object Notifications {
         manager.createNotificationChannel(NotificationChannel(UPDATES, context.getString(R.string.updates), NotificationManager.IMPORTANCE_LOW))
     }
 
-    fun allowed(context: Context): Boolean = NotificationManagerCompat.from(context).areNotificationsEnabled()
+    /** False if the user or Android switched off all notifications, or only those about changes. */
+    fun allowed(context: Context): Boolean = NotificationManagerCompat.from(context).areNotificationsEnabled() &&
+        context.getSystemService(NotificationManager::class.java).getNotificationChannel(NEWS)?.importance != NotificationManager.IMPORTANCE_NONE
+
+    /** Removes what the user has now seen in the group itself. */
+    fun clear(context: Context, group: String) {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        for (shown in manager.activeNotifications) if (shown.tag?.startsWith("$group ") == true) manager.cancel(shown.tag, shown.id)
+    }
+
+    /** One text for everything. */
+    fun summary(context: Context, group: Group, news: List<News>): String =
+        if (news.size == 1) text(context, group, news.single()) else context.resources.getQuantityString(R.plurals.news_many, news.size, news.size)
 
     private fun permitted(context: Context) =
         Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
@@ -56,7 +68,7 @@ object Notifications {
     fun show(context: Context, group: Group, news: List<News>) {
         if (!permitted(context)) return
         val texts = if (news.size > MOST) {
-            listOf("summary" to context.resources.getQuantityString(R.plurals.news_many, news.size, news.size))
+            listOf("summary" to summary(context, group, news))
         } else {
             news.map { (if (it is News.NewMember) it.name else entryOf(it).id) to text(context, group, it) }
         }

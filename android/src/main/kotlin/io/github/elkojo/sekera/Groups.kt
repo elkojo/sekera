@@ -2,6 +2,7 @@ package io.github.elkojo.sekera
 
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -192,17 +193,18 @@ class Groups(private val store: Store, private val io: CoroutineDispatcher = Dis
 
     override suspend fun operations(group: String) = withContext(io) { store.load().find { it.id == group }?.operations.orEmpty() }
 
-    override suspend fun receive(group: String, operations: List<SignedOperation>) {
-        if (operations.isEmpty()) return
+    /** Cannot be interrupted: what is stored but not announced would never be announced, because the next sync knows it already. */
+    override suspend fun receive(group: String, operations: List<SignedOperation>): Unit = withContext(NonCancellable) {
+        if (operations.isEmpty()) return@withContext
         var before: Group? = null
         write {
             before = current.value?.get(group)
             // The user may have removed the group in the meantime.
             before?.let { store.add(listOf(StoredGroup(group, it.me, it.key, operations))) }
         }
-        val old = before ?: return
-        val new = current.value?.get(group) ?: return
-        if (old.currency == null) return // just joined
+        val old = before ?: return@withContext
+        val new = current.value?.get(group) ?: return@withContext
+        if (old.currency == null) return@withContext // just joined
         val news = newsBetween(old, new)
         if (news.isNotEmpty() && !new.muted) onNews(new, news)
     }

@@ -191,4 +191,46 @@
     <string name="update_failed">GitHub není dostupný nebo se stahování nepovedlo. Zkuste to později.</string>
     <string name="backup_needs_password">Tato záloha má heslo. Nejdřív ho zadejte.</string>
     <string name="backup_open">Bez hesla si každý, kdo soubor získá, přečte všechny vaše skupiny a ty sdílené může i měnit.</string>
+    <string name="plus">plus</string>
+    <string name="minus">minus</string>
+    <string name="times">krát</string>
+    <string name="divided">děleno</string>
+    <string name="all">Všichni</string>
+    <string name="none">Nikdo</string>
+    <string name="give_rest">Zbývá %1$s. Přidat k:</string>
+    <string name="copy">Kopírovat</string>
+    <string name="search">Hledat položky</string>
+    <string name="clear">Vymazat</string>
+    <string name="nothing_found">Nic se nenašlo.</string>
+    <string name="same_people">Nová skupina se stejnými lidmi</string>
+    <string name="export_csv">Export do CSV</string>
+    <string name="export_saved">Tabulka uložena.</string>
+    <string name="import_csv">Import z CSV</string>
+    <string name="import_wrong">Tento soubor není tabulka, kterou Sekera umí přečíst.</string>
+    <plurals name="import_found">
+        <item quantity="one">Nalezena %d položka. Zkontrolujte jména, klepněte na kroužek u svého a pojmenujte skupinu.</item>
+        <item quantity="few">Nalezeny %d položky. Zkontrolujte jména, klepněte na kroužek u svého a pojmenujte skupinu.</item>
+        <item quantity="many">Nalezeno %d položky. Zkontrolujte jména, klepněte na kroužek u svého a pojmenujte skupinu.</item>
+        <item quantity="other">Nalezeno %d položek. Zkontrolujte jména, klepněte na kroužek u svého a pojmenujte skupinu.</item>
+    </plurals>
+    <string name="import_unreadable">Tyto řádky souboru nešlo přečíst a budou chybět: %1$s</string>
+    <string name="open_settings">Otevřít nastavení Androidu</string>
+    <string name="last_check">Poslední kontrola na pozadí: %1$s</string>
+    <string name="never_checked">Na pozadí zatím žádná kontrola neproběhla.</string>
+    <string name="battery_help">Android omezuje Sekeru na pozadí, aby šetřil baterii. Pokud změny chodí pozdě nebo vůbec, povolte jí běžet.</string>
+    <string name="battery_allow">Povolit na pozadí</string>
+    <string name="data">Vaše data</string>
+    <string name="archive">Archivovat</string>
+    <string name="unarchive">Vrátit z archivu</string>
+    <string name="archived">Archiv (%1$d)</string>
+    <string name="total_spent">Celkem utraceno: %1$s</string>
+    <plurals name="entry_count">
+        <item quantity="one">%d položka</item>
+        <item quantity="few">%d položky</item>
+        <item quantity="many">%d položky</item>
+        <item quantity="other">%d položek</item>
+    </plurals>
+    <string name="for_you">pro vás %1$s</string>
+    <string name="charged">Nebo kolik banka opravdu strhla, v %1$s</string>
+    <string name="charged_help">Sekera si pak kurz spočítá sama.</string>
 </resources>

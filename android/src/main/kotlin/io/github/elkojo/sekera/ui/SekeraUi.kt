@@ -4,10 +4,14 @@ import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
+import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
@@ -22,7 +26,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavType
@@ -33,15 +39,21 @@ import androidx.navigation.navArgument
 import io.github.elkojo.sekera.EntryForm
 import io.github.elkojo.sekera.Group
 import io.github.elkojo.sekera.Incoming
+import io.github.elkojo.sekera.NewGroup
 import io.github.elkojo.sekera.R
 import io.github.elkojo.sekera.SekeraApp
 import io.github.elkojo.sekera.Theme
 import io.github.elkojo.sekera.randomId
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import sekera.core.Change
 import sekera.core.Payment
+import sekera.core.exportCsv
 
 private val light = lightColorScheme(
     primary = Color(0xFF1F4D3A), onPrimary = Color.White, primaryContainer = Color(0xFFC9E8D6), onPrimaryContainer = Color(0xFF06281A),
@@ -144,12 +156,23 @@ fun SekeraUi(app: SekeraApp, incoming: MutableStateFlow<Incoming?>) = SekeraThem
         }
     }
 
+    var table by remember { mutableStateOf<NewGroup?>(null) }
+    val open = rememberLauncherForActivityResult(OpenDocument()) { uri: Uri? ->
+        if (uri != null) scope.launch {
+            val read = readTable(context, uri)
+            if (read == null) message = R.string.import_wrong else {
+                table = NewGroup.from(read)
+                nav.navigate("new?import=true")
+            }
+        }
+    }
+
     NavHost(nav, startDestination = "groups") {
         composable("groups") {
-            GroupListScreen(all.values, open = { nav.navigate("group/$it") }, create = { nav.navigate("new") }, backup = { nav.navigate("backup") }, join = { nav.navigate("join") }, settings = { nav.navigate("settings") }, check = checkNow(all.values.toList()))
+            GroupListScreen(all.values, open = { nav.navigate("group/$it") }, create = { nav.navigate("new") }, join = { nav.navigate("join") }, settings = { nav.navigate("settings") }, archived = app.settings.archived, check = checkNow(all.values.toList()))
         }
         composable("settings?update={update}", listOf(navArgument("update") { type = NavType.BoolType; defaultValue = false })) { entry ->
-            SettingsScreen(app, entry.arguments?.getBoolean("update") == true, back = nav::popBackStack)
+            SettingsScreen(app, entry.arguments?.getBoolean("update") == true, back = nav::popBackStack, backup = { nav.navigate("backup") }, import = { open.launch(arrayOf("*/*")) })
         }
         composable("join?link={link}", listOf(navArgument("link") { type = NavType.StringType; defaultValue = "" })) { entry ->
             JoinScreen(app, entry.arguments?.getString("link").orEmpty(), back = nav::popBackStack, joined = { nav.navigate("group/$it") { popUpTo("groups") } })
@@ -159,9 +182,15 @@ fun SekeraUi(app: SekeraApp, incoming: MutableStateFlow<Incoming?>) = SekeraThem
             ShareScreen(app, group, back = nav::popBackStack)
         }
         composable("backup") { BackupScreen(groups, scope, back = nav::popBackStack) }
-        composable("new") {
+        composable(
+            "new?like={like}&import={import}",
+            listOf(navArgument("like") { type = NavType.StringType; nullable = true }, navArgument("import") { type = NavType.BoolType; defaultValue = false }),
+        ) { entry ->
+            val start = remember {
+                if (entry.arguments?.getBoolean("import") == true) table else all[entry.arguments?.getString("like")]?.let(NewGroup::like)
+            }
             GroupEditScreen(
-                group = null, back = nav::popBackStack,
+                group = null, back = nav::popBackStack, start = start,
                 save = { changes, me ->
                     val id = randomId()
                     scope.launch {
@@ -174,6 +203,20 @@ fun SekeraUi(app: SekeraApp, incoming: MutableStateFlow<Incoming?>) = SekeraThem
         }
         composable("group/{group}") { entry ->
             val group = entry.group() ?: return@composable
+            LifecycleStartEffect(group.id) {
+                app.openGroup = group.id
+                onStopOrDispose { if (app.openGroup == group.id) app.openGroup = null }
+            }
+            val messages = remember { SnackbarHostState() }
+            val resources = LocalResources.current
+            val create = rememberLauncherForActivityResult(CreateDocument("text/csv")) { uri: Uri? ->
+                if (uri != null) scope.launch {
+                    val saved = withContext(Dispatchers.IO) {
+                        runCatching { context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(group.state.exportCsv().encodeToByteArray()) } }.isSuccess
+                    }
+                    messages.showSnackbar(resources.getString(if (saved) R.string.export_saved else R.string.backup_failed))
+                }
+            }
             GroupScreen(
                 group, back = nav::popBackStack,
                 edit = { nav.navigate("group/${group.id}/edit") },
@@ -185,6 +228,14 @@ fun SekeraUi(app: SekeraApp, incoming: MutableStateFlow<Incoming?>) = SekeraThem
                 newEntry = { asMember(group) { nav.navigate("group/${group.id}/entry") } },
                 markPaid = { asMember(group) { nav.navigate("group/${group.id}/entry?from=${it.from}&to=${it.to}&amount=${it.amount}") } },
                 check = checkNow(listOf(group)),
+                archived = group.id in app.settings.archived,
+                archive = { on ->
+                    app.settings.archived = if (on) app.settings.archived + group.id else app.settings.archived - group.id
+                    if (on) nav.popBackStack()
+                },
+                samePeople = { nav.navigate("new?like=${group.id}") },
+                export = { create.launch(group.name.replace(Regex("[^\\p{L}\\p{N} ._-]"), "_").take(60) + ".csv") },
+                news = remember(group.id) { app.news.filter { it.first == group.id }.map { it.second } }, messages = messages,
             )
         }
         composable("group/{group}/edit") { entry ->
@@ -213,8 +264,8 @@ fun SekeraUi(app: SekeraApp, incoming: MutableStateFlow<Incoming?>) = SekeraThem
                 restore = { old, latest -> asMember(group) { change(group.id, Change.SetEntry(old, basedOn = latest)) } },
             )
         }
-        val optional = listOf("id", "from", "to", "amount").map { navArgument(it) { type = NavType.StringType; nullable = true } }
-        composable("group/{group}/entry?id={id}&from={from}&to={to}&amount={amount}", optional) { entry ->
+        val optional = listOf("id", "from", "to", "amount", "copy").map { navArgument(it) { type = NavType.StringType; nullable = true } }
+        composable("group/{group}/entry?id={id}&from={from}&to={to}&amount={amount}&copy={copy}", optional) { entry ->
             val group = entry.group() ?: return@composable
             val id = entry.arguments?.getString("id")
             EntryScreen(
@@ -222,7 +273,9 @@ fun SekeraUi(app: SekeraApp, incoming: MutableStateFlow<Incoming?>) = SekeraThem
                 start = {
                     val from = entry.arguments?.getString("from")
                     val existing = group.state.entries[id] ?: group.state.incomplete[id]
+                    val original = group.state.entries[entry.arguments?.getString("copy")]
                     when {
+                        original != null -> EntryForm.copyOf(group, original)
                         existing != null -> EntryForm.edit(group, existing)
                         from != null -> EntryForm.repayment(
                             group,
@@ -245,6 +298,7 @@ fun SekeraUi(app: SekeraApp, incoming: MutableStateFlow<Incoming?>) = SekeraThem
                     }
                 },
                 history = { nav.navigate("group/${group.id}/history/$it") },
+                copy = { asMember(group) { nav.navigate("group/${group.id}/entry?copy=$it") { popUpTo("group/{group}") } } },
             )
         }
     }

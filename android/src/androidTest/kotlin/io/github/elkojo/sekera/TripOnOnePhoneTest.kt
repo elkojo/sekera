@@ -12,14 +12,19 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import sekera.core.Change
+import sekera.core.Member
+import sekera.core.Part
 import java.io.IOException
 
 /** Tracks a short trip through the real interface. Expects a phone set to English. */
@@ -45,10 +50,13 @@ class TripOnOnePhoneTest {
     }
 
     @After
-    fun reset() {
-        (ui.activity.application as SekeraApp).settings.automaticRates = false
+    fun reset() = runBlocking {
+        val app = ui.activity.application as SekeraApp
+        app.settings.automaticRates = false
+        for (group in app.groups.all.value!!.values.filter { it.name.startsWith(trip) }) app.groups.remove(group.id)
     }
 
+    private val trip = "Trip ${System.currentTimeMillis()}"
     private val nbsp = "\u00A0"
 
     private fun waitFor(text: String) = ui.waitUntilAtLeastOneExists(hasText(text, substring = true), 5000)
@@ -71,7 +79,6 @@ class TripOnOnePhoneTest {
 
     @Test
     fun wholeTrip() {
-        val trip = "Trip ${System.currentTimeMillis()}"
         tap("New group")
         waitFor("Group name")
         type("Group name", trip)
@@ -154,5 +161,55 @@ class TripOnOnePhoneTest {
         ui.onNodeWithContentDescription("Back").performClick()
         waitFor(trip)
         ui.onNodeWithText("All settled").assertExists()
+    }
+
+    @Test
+    fun quickerEntries() {
+        val app = ui.activity.application as SekeraApp
+        val people = listOf("a" to "Anna", "b" to "Bob", "c" to "Cyril").map { Change.SetMember(Member(it.first, it.second)) }
+        val id = randomId()
+        runBlocking { app.groups.change(id, listOf(Change.SetGroup(trip, "CZK")) + people, me = "a") }
+        fun entries() = app.groups.all.value!!.getValue(id).state.entries.values
+
+        // A sum, typed with the extra buttons
+        tap(trip)
+        tap("Add entry")
+        waitFor("Paid by")
+        type("Amount", "100")
+        ui.onNode(hasText("Amount") and hasSetTextAction()).performClick()
+        ui.onNodeWithContentDescription("plus").performClick()
+        ui.onNode(hasText("Amount") and hasSetTextAction()).performTextInput("50")
+        waitFor("= 150.00${nbsp}CZK")
+        type("What for", "Dinner")
+
+        // Nobody, then everything left to one person
+        ui.onNodeWithText("Exact amounts").performScrollTo().performClick()
+        ui.onNodeWithText("None").performScrollTo().performClick()
+        waitFor("150.00${nbsp}CZK left")
+        ui.onAllNodesWithText("Cyril").onLast().performScrollTo().performClick()
+        waitFor("150.00${nbsp}CZK of 150.00${nbsp}CZK")
+        tap("Save")
+        ui.waitUntil(5000) { entries().size == 1 }
+        assertEquals(listOf(Part("c", 15000)), entries().single().splitBetween)
+
+        // A copy is a second entry
+        tap("Dinner")
+        waitFor("Edit entry")
+        ui.onNodeWithText("Copy").performScrollTo().performClick()
+        waitFor("New entry")
+        tap("Save")
+        ui.waitUntil(5000) { entries().size == 2 }
+
+        // The same people in a new group
+        waitFor("Entries")
+        ui.onNodeWithContentDescription("More").performClick()
+        tap("New group with the same people")
+        waitFor("Group name")
+        type("Group name", "$trip again")
+        tap("Save")
+        waitFor("No entries yet.")
+        val again = app.groups.all.value!!.values.single { it.name == "$trip again" }
+        assertEquals(listOf("Anna", "Bob", "Cyril"), again.activeMembers.map { it.name })
+        assertEquals("Anna", again.nameOf(again.me!!))
     }
 }
