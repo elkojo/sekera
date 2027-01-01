@@ -207,4 +207,4 @@ nos.lol and nostr.mom refused connections during the tests (429, too many). The 
 
 Known limit, also on Android: if two people edit the same person in a group before hearing of each other (for example offline), the later save wins as a whole. A rename can then be lost, and has to be typed again. Entries have a history for this, people do not.
 
-Found on 2027-01-01, in both apps: `Syncer.sync` waits for the slowest relay before the next sync can start. If a relay accepts no connection, a new entry can leave up to about 20 seconds late, although other relays work. Nothing is lost. Possible fix: one queue per relay instead of one for all, with a test that uses a relay that hangs.
+Fixed on 2027-01-01, in both apps: a relay that did not answer delayed everything to the other relays by up to 20 seconds, and several changes added up. Each relay has its own queue now (`SyncerTest`). Android has it since 0.6.2.

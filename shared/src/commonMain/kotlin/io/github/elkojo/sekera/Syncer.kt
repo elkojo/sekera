@@ -2,6 +2,9 @@ package io.github.elkojo.sekera
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -22,6 +25,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import sekera.core.Change
 import sekera.sync.NostrEvent
 import sekera.sync.RelayConnection
@@ -46,61 +50,115 @@ class Syncer(
     private val now: () -> Long = ::currentTime,
     private val connect: (String) -> RelayConnection = ::openRelay,
 ) {
-    private val running = Mutex()
+    /** Guards [inUse] and [queues]. */
+    private val keys = Mutex()
+    /** How many syncs use the key of a group right now. */
+    private val inUse = mutableMapOf<String, Int>()
+    private val queues = mutableMapOf<String, Queue>()
     private val latest = MutableStateFlow<Map<String, SyncStatus>>(emptyMap())
     val status: StateFlow<Map<String, SyncStatus>> = latest.asStateFlow()
 
     private fun shared() = groups.all.value.orEmpty().values.filter { it.shared && !it.lostAccess }
 
     /** Syncs [only] these groups, or all. False if some group reached no relay at all. */
-    suspend fun sync(only: Set<String>? = null): Boolean = running.withLock {
+    suspend fun sync(only: Set<String>? = null): Boolean {
         groups.all.filterNotNull().first()
         var ids = shared().map { it.id }.filter { only == null || it in only }.toSet()
         val wanted = ids
+        val reached = mutableSetOf<String>()
         // Again for groups with a new key, or where this phone introduced itself.
         repeat(3) {
             if (ids.isEmpty()) return@repeat
-            exchange(ids)
+            reached -= ids
+            val moved = keepingKeys(ids) { reached += exchange(ids) }
             ids = ids.filterTo(mutableSetOf()) { id ->
-                val moved = groups.followKeyChange(id)
                 val group = groups.all.value?.get(id)
                 val newPhone = group != null && group.currency != null && group.device !in group.state.devices
                 if (newPhone) groups.announcePhone(id)
-                moved || newPhone
+                id in moved || newPhone
             }
         }
-        wanted.all { latest.value[it]?.working?.isNotEmpty() == true }
+        return reached.containsAll(wanted)
     }
 
-    private suspend fun exchange(ids: Set<String>) {
-        val byRelay = shared().filter { it.id in ids }.flatMap { group -> group.relays.map { it to group } }.groupBy({ it.first }, { it.second })
-        val results = MutableStateFlow<Map<Pair<String, String>, Boolean>>(emptyMap())
-        coroutineScope {
-            for ((address, members) in byRelay) launch {
-                for (group in members) results.update { it + ((group.id to address) to false) }
-                try {
-                    connect(address).use { relay ->
-                        for (group in members) {
-                            try {
-                                syncWithRelay(group.id, group.key, relay, groups, now() / 1000)
-                                results.update { it + ((group.id to address) to true) }
-                            } catch (_: RelayRefused) {
-                                // The other groups may still work.
-                            }
-                        }
+    /**
+     * No group gets a new key while [work] runs, otherwise something sent with the old key would count as sent with
+     * the new one. Syncs can overlap, so the last one to finish moves the group. Returns the groups that it moved.
+     */
+    private suspend fun keepingKeys(ids: Set<String>, work: suspend () -> Unit): Set<String> {
+        keys.withLock { for (id in ids) inUse[id] = (inUse[id] ?: 0) + 1 }
+        var finished = false
+        val moved = mutableSetOf<String>()
+        try {
+            work()
+            finished = true
+        } finally {
+            withContext(NonCancellable) {
+                keys.withLock {
+                    for (id in ids) {
+                        val others = inUse.getValue(id) - 1
+                        if (others > 0) inUse[id] = others else inUse -= id
+                        if (finished && others == 0 && groups.followKeyChange(id)) moved += id
                     }
-                } catch (_: RelayException) {
-                    // Shown in the status. The next sync tries again.
                 }
             }
+        }
+        return moved
+    }
+
+    /** Syncs with the same relay wait for each other. Each relay has its own queue, so that one that hangs delays no other. */
+    private class Queue {
+        val running = Mutex()
+        val started = MutableStateFlow(0)
+        var last: Attempt? = null
+    }
+
+    /** What came out for each group. */
+    private class Attempt(val number: Int, val worked: Map<String, Boolean>)
+
+    private suspend fun queue(address: String) = keys.withLock { queues.getOrPut(address) { Queue() } }
+
+    private suspend fun exchange(address: String, ids: Set<String>): Map<String, Boolean> {
+        val queue = queue(address)
+        val before = queue.started.value
+        return queue.running.withLock {
+            // An attempt that began while this one waited has sent everything already, or found out that the relay does not answer.
+            queue.last?.takeIf { it.number > before && it.worked.keys.containsAll(ids) }?.let { return@withLock it.worked.filterKeys(ids::contains) }
+            val number = ++queue.started.value
+            val worked = ids.associateWithTo(mutableMapOf()) { false }
+            try {
+                connect(address).use { relay ->
+                    for (group in shared().filter { it.id in ids }) {
+                        try {
+                            syncWithRelay(group.id, group.key, relay, groups, now() / 1000)
+                            worked[group.id] = true
+                        } catch (_: RelayRefused) {
+                            // The other groups may still work.
+                        }
+                    }
+                }
+            } catch (_: RelayException) {
+                // Shown in the status. The next sync tries again.
+            }
+            queue.last = Attempt(number, worked)
+            worked
+        }
+    }
+
+    /** Returns the groups that reached a relay. */
+    private suspend fun exchange(ids: Set<String>): Set<String> {
+        val byRelay = shared().filter { it.id in ids }.flatMap { group -> group.relays.map { it to group.id } }.groupBy({ it.first }, { it.second })
+        val results = coroutineScope {
+            byRelay.map { (address, members) -> async { exchange(address, members.toSet()).map { (id, worked) -> Triple(id, address, worked) } } }.awaitAll().flatten()
         }
         val time = now()
         latest.update { old ->
             old + ids.associateWith { id ->
-                val own = results.value.filterKeys { it.first == id }
-                SyncStatus(time, own.filterValues { it }.keys.map { it.second }.toSet(), own.filterValues { !it }.keys.map { it.second }.toSet())
+                val (working, failed) = results.filter { it.first == id }.partition { it.third }
+                SyncStatus(time, working.map { it.second }.toSet(), failed.map { it.second }.toSet())
             }
         }
+        return results.filter { it.third }.map { it.first }.toSet()
     }
 
     /** While somebody collects this, changes arrive within seconds. It never emits anything. */

@@ -2,7 +2,7 @@
 
 A free and open source app for splitting group expenses. It has sharing and notifications, and nobody has to run a server. In Czech, "mít sekeru" (to have an axe) means to owe money.
 
-Revision R25, 2027-01-01. This file must keep the name `CLAUDE.md` so that Claude Code loads it. All other project documents use `_R00`, `_R01`, and so on.
+Revision R26, 2027-01-01. This file must keep the name `CLAUDE.md` so that Claude Code loads it. All other project documents use `_R00`, `_R01`, and so on.
 
 **Status:** Phases 1 to 3 are done: groups can be shared between phones. The owner tried sharing, notifications on GrapheneOS, and update files through Signal and WhatsApp on real phones, and all of it works (reported 2027-01-01). The relay test of Phase 0 runs until 2027-01-14, see `docs/Relay_Test_R00.md`. Early test versions are published on Zapstore, so that the owner can install them easily. CSV import and export exist since 0.4.0, automatic backup and Slovak since 0.5.0. The first version of the web app is published since 2027-01-01. The owner tried it together with the Android app on real devices on 2027-01-01, and it works. It was not tried on a real iPhone yet. The web app has all functions of the Android app except notifications while it is closed and automatic backup. Next: the iPhone and push test, and the rest of Phase 4.
 
@@ -129,6 +129,7 @@ Rejected alternatives:
 - `sync` holds the protocol and knows nothing about Android. `Syncer` in the app runs it.
 - One event carries as many operations as fit into 20,000 bytes. A relay sees neither how many there are nor who wrote them.
 - Normal sync reads everything from 2 days before the newest known event, because clocks and relays can be slow. Once a week, or when numbers are missing, it compares everything and sends what the relay lost.
+- Syncs can overlap. Each relay has its own queue, so that one that hangs delays no other. A waiting sync uses the result of an attempt that began after it. A group moves to a new secret only when no sync uses the old one (`keepingKeys`).
 - A phone moves to a new group secret only after a relay has the announcement under the old secret. Otherwise the others could never follow.
 - Removing access needs a connection. If two people do it within the same seconds, the group can split. Then one of them needs a new invite.
 - An invite never replaces a secret that still works. It could be old, or a trick by somebody who was removed.
