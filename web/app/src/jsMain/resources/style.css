@@ -70,6 +70,11 @@ input:not([type=checkbox], [type=radio]), select, textarea { width: 100%; min-he
 .person input[type=radio], .person input[type=checkbox] { width: 1.4rem; height: 1.4rem; margin: 0; accent-color: var(--main); }
 .person > input[type=radio] { margin-top: 1.4rem; }
 .person .active { grid-column: 2 / 4; display: flex; align-items: center; gap: .6rem; min-height: 2.75rem; }
+.sum { display: flex; justify-content: space-between; gap: 1rem; }
+.sum.total { padding-top: .5rem; border-top: 1px solid var(--line); font-size: 1.15rem; font-weight: 500; }
+.version { padding-bottom: .4rem; border-bottom: 1px solid var(--line); }
+.version h2, .version > p { margin: .7rem 1rem 0; }
+.version .row { border-bottom: 0; }
 .end-buttons { display: flex; flex-wrap: wrap; justify-content: end; gap: .3rem; }
 dialog { width: min(26rem, calc(100vw - 2rem)); max-height: 85vh; overflow: auto; padding: 1.4rem; border: 0; border-radius: 1.5rem; background: var(--panel); color: var(--text); }
 dialog::backdrop { background: #0008; }

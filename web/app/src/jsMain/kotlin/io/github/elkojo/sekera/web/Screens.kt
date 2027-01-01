@@ -28,7 +28,7 @@ fun kindName(kind: Kind) = when (kind) {
     Kind.REPAYMENT -> "repayment"
 }
 
-private fun tone(amount: Long) = if (amount > IGNORED_LEFTOVER) "good" else if (amount < -IGNORED_LEFTOVER) "bad" else ""
+fun tone(amount: Long) = if (amount > IGNORED_LEFTOVER) "good" else if (amount < -IGNORED_LEFTOVER) "bad" else ""
 
 private fun myBalance(group: Group): String {
     val balance = group.balances[group.me] ?: return ""
@@ -185,6 +185,7 @@ fun HTMLElement.groupScreen(app: App, group: Group, balances: Boolean) {
                 app.scope.launch { toast(t(if (app.syncer.sync(setOf(group.id))) "up_to_date" else "no_connection")) }
             }
         }
+        if (!balances && deletedEntries(group).isNotEmpty()) button(t("deleted_entries"), "plain") { app.open("/g/${group.id}/deleted") }
         button(t("web_remove"), "plain bad") {
             ask(null, t(if (group.shared) "web_remove_question" else "web_remove_only_copy"), t("web_remove")) {
                 app.scope.launch { app.groups.remove(group.id); app.back("") }
@@ -245,7 +246,12 @@ private fun HTMLElement.entries(app: App, group: Group, currency: Currency) {
         summary.add("span", "soft", t("total_spent", display(latest.state.totalSpent(), currency)) + " · " + Texts.plural("entry_count", entries.size))
         val filter = app.filters[latest.id] ?: EntryFilter()
         list.textContent = ""
-        list.months(app, latest, entries.filter { filter.matches(latest, it) }, currency)
+        val found = entries.filter { filter.matches(latest, it) }
+        if (found.isEmpty()) list.add("main") {
+            add("p", text = t("nothing_found"))
+            button(t("clear")) { app.filters.remove(latest.id); app.draw() }
+        }
+        list.months(app, latest, found, currency)
     }
 
     val entries = entriesOf(group)
@@ -281,22 +287,20 @@ private fun HTMLElement.filters(app: App, group: Group, entries: List<Entry>, sh
     return field
 }
 
-private fun HTMLElement.months(app: App, group: Group, entries: List<Entry>, currency: Currency) {
-    if (entries.isEmpty()) add("main") {
-        add("p", text = t("nothing_found"))
-        button(t("clear")) { app.filters.remove(group.id); app.draw() }
-    }
+/** [entries] are the newest first. Every month starts with its name and what was spent in it. */
+fun HTMLElement.months(app: App, group: Group, entries: List<Entry>, currency: Currency, person: String? = group.me) {
     for ((_, month) in entries.groupBy { monthOf(it.time) }) {
         add("h2", "month") {
             add("span", text = displayMonth(month.first().time))
             add("span", text = display(month.filter { it.id in group.state.entries }.totalSpent(), currency))
         }
-        for (entry in month) entryRow(app, group, entry, currency)
+        for (entry in month) entryRow(group, entry, currency, person) { app.open("/g/${group.id}/entry/${entry.id}") }
     }
 }
 
-private fun HTMLElement.entryRow(app: App, group: Group, entry: Entry, currency: Currency) = add("button", "row") {
-    onclick = { app.open("/g/${group.id}/entry/${entry.id}") }
+/** Also shows what the entry means for [person]. */
+fun HTMLElement.entryRow(group: Group, entry: Entry, currency: Currency, person: String? = group.me, open: (() -> Unit)? = null) = add(if (open == null) "div" else "button", "row") {
+    if (open != null) onclick = { open() }
     val payers = entry.paidBy.joinToString { group.nameOf(it.member) }
     val people = if (entry.kind == Kind.REPAYMENT) "$payers → ${group.nameOf(entry.splitBetween.single().member)}" else payers
     avatar(entry.paidBy.first().member, group.nameOf(entry.paidBy.first().member))
@@ -305,16 +309,22 @@ private fun HTMLElement.entryRow(app: App, group: Group, entry: Entry, currency:
     }
     add("span", "end", display(entry.amount, Currency.of(entry.currency)!!)) {
         entry.conversion?.let { add("small", text = display(it.amount, Currency.of(it.to)!!)) }
-        group.me?.let(entry::effectOn)?.let { add("small", if (it > 0) "good" else if (it < 0) "bad" else "", t("for_you", signed(it, currency))) }
+        person?.let(entry::effectOn)?.let {
+            val effect = signed(it, currency)
+            add("small", if (it > 0) "good" else if (it < 0) "bad" else "", if (person == group.me) t("for_you", effect) else "${group.nameOf(person)}: $effect")
+        }
     }
 }
 
 private fun HTMLElement.balances(app: App, group: Group, currency: Currency) {
     for ((member, balance) in group.balances.entries.sortedBy { group.nameOf(it.key).lowercase() }) {
-        add("div", "row") {
+        add("button", "row") {
+            title = t("why_balance")
+            onclick = { app.open("/g/${group.id}/why/$member") }
             avatar(member, group.nameOf(member))
             add("span", "middle", group.nameOf(member))
             add("span", "end " + tone(balance), signed(balance, currency))
+            add("span", "soft", "›").setAttribute("aria-hidden", "true")
         }
     }
     add("main") {

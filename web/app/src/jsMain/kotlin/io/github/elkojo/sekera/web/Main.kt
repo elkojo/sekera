@@ -167,7 +167,8 @@ class App(val groups: Groups, val scope: CoroutineScope, var invite: String?) {
         if (depth > 0) window.history.back() else leave { replace(parent) }
     }
 
-    private fun leave(action: () -> Unit) {
+    /** Runs [action], after a question if something would be lost. */
+    fun leave(action: () -> Unit) {
         if (!unsaved()) return action()
         ask(null, t("discard_question"), t("discard"), t("keep_editing")) {
             unsaved = { false }
@@ -191,6 +192,8 @@ class App(val groups: Groups, val scope: CoroutineScope, var invite: String?) {
         window.scrollTo(0.0, 0.0)
     }
 
+    private fun Group.has(entry: String?) = entry in state.entries || entry in state.incomplete
+
     /** Builds the current screen from the data. */
     fun draw() {
         val all = groups.all.value ?: return
@@ -207,7 +210,15 @@ class App(val groups: Groups, val scope: CoroutineScope, var invite: String?) {
             path[0] == "join" -> { typing = true; root.joinScreen(this) }
             path[0] == "new" -> { typing = true; GroupEditScreen(this, null, root) }
             path[0] == "g" && group != null -> when (path.getOrNull(2)) {
-                "new", "entry" -> { typing = true; EntryScreen(this, group, root, path.getOrNull(3), query) }
+                "history" -> root.historyScreen(this, group, path.getOrElse(3) { "" })
+                "deleted" -> root.deletedScreen(this, group)
+                "why" -> root.statementScreen(this, group, path.getOrElse(3) { "" })
+                "new", "entry" -> if (path[2] == "entry" && !group.has(path.getOrNull(3))) {
+                    // Somebody deleted it in the meantime. The address must not bring the form back if it is restored.
+                    shown = "#/g/${group.id}"
+                    window.history.replaceState(window.history.state, "", shown)
+                    root.groupScreen(this, group, balances = false)
+                } else { typing = true; EntryScreen(this, group, root, path.getOrNull(3), query) }
                 "edit" if group.currency != null -> { typing = true; GroupEditScreen(this, group, root) }
                 else -> root.groupScreen(this, group, balances = path.getOrNull(2) == "balances")
             }

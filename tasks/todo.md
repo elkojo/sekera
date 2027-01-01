@@ -191,7 +191,8 @@ Result of 2027-01-01, in a separate copy, with an invented group: `sync` runs in
 - [x] Edit a group, search and filter entries
 - [x] Create a group
 - [x] Show the QR code of an invite, and a better pencil
-- [ ] Next: change history, restoring deleted entries, "Why this balance?" (see `docs/Feature_Ideas_R09.md`)
+- [x] Change history, restoring deleted entries, "Why this balance?"
+- [ ] Next: exchange rates, CSV, backup, update files (see `docs/Feature_Ideas_R10.md`)
 - [x] Android 0.6.1: invites use sekera.app, and saving "Edit group" no longer undoes what others changed while the form was open
 
 Checked: 19 phone tests, unit tests, lint and the shrunk Android build. Two Chrome profiles over the real relays: an entry arrived in 0.3 s, and one made offline arrived later. The main steps also in Firefox and WebKit, the engine of Safari.
@@ -199,3 +200,5 @@ Not checked: real phones. The shrunk Android build was only built, not opened.
 
 Not in this version: creating groups, settings, backup, history, fetched exchange rates, update files, push.
 nos.lol and nostr.mom refused connections during the tests (429, too many). The other two were enough.
+
+Known limit, also on Android: if two people edit the same person in a group before hearing of each other (for example offline), the later save wins as a whole. A rename can then be lost, and has to be typed again. Entries have a history for this, people do not.

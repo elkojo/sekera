@@ -2,9 +2,9 @@
 
 A free and open source app for splitting group expenses. It has sharing and notifications, and nobody has to run a server. In Czech, "mít sekeru" (to have an axe) means to owe money.
 
-Revision R20, 2027-01-01. This file must keep the name `CLAUDE.md` so that Claude Code loads it. All other project documents use `_R00`, `_R01`, and so on.
+Revision R21, 2027-01-01. This file must keep the name `CLAUDE.md` so that Claude Code loads it. All other project documents use `_R00`, `_R01`, and so on.
 
-**Status:** Phases 1 to 3 are done: groups can be shared between phones. The owner tried sharing, notifications on GrapheneOS, and update files through Signal and WhatsApp on real phones, and all of it works (reported 2027-01-01). The relay test of Phase 0 runs until 2027-01-14, see `docs/Relay_Test_R00.md`. Early test versions are published on Zapstore, so that the owner can install them easily. CSV import and export exist since 0.4.0, automatic backup and Slovak since 0.5.0. The first version of the web app is published since 2027-01-01. The owner tried it together with the Android app on real devices on 2027-01-01, and it works. It was not tried on a real iPhone yet. Next: the change history in the web app, and the rest of Phase 4.
+**Status:** Phases 1 to 3 are done: groups can be shared between phones. The owner tried sharing, notifications on GrapheneOS, and update files through Signal and WhatsApp on real phones, and all of it works (reported 2027-01-01). The relay test of Phase 0 runs until 2027-01-14, see `docs/Relay_Test_R00.md`. Early test versions are published on Zapstore, so that the owner can install them easily. CSV import and export exist since 0.4.0, automatic backup and Slovak since 0.5.0. The first version of the web app is published since 2027-01-01. The owner tried it together with the Android app on real devices on 2027-01-01, and it works. It was not tried on a real iPhone yet. Next: exchange rates, CSV, backup and update files in the web app, and the rest of Phase 4.
 
 ## Decisions
 
@@ -67,7 +67,7 @@ Join a group, see balances, add and edit entries, mark as paid.
 
 ### Later, only if asked for
 
-The rolling list of ideas is `docs/Feature_Ideas_R09.md`, or its latest revision. Nothing in it is decided.
+The rolling list of ideas is `docs/Feature_Ideas_R10.md`, or its latest revision. Nothing in it is decided.
 
 Recurring expenses, receipt photos, categories and statistics, switching debt minimization off, UnifiedPush, Tor.
 
@@ -308,7 +308,7 @@ Sync tests use a fake relay that drops, repeats, delays and reorders events. A b
 - **Updates from within the app:** the app reads the version from the address that `releases/latest` forwards to, then downloads `Sekera-vX.Y.Z.apk` and its `.sha256`. Keep these file names, otherwise older versions cannot update. The checksum only finds broken downloads. The protection is Android's check of the signing key.
 - The README explains both ways to install, for people who have never installed an APK.
 - **Google developer verification:** the owner will not register. Google plans to extend verification to all apps on certified Android devices worldwide in 2027. Friends on stock Android will then need a one-time setup with a one-day wait before they can install or update the app.
-  - The README and `docs/Instalace_R04.md` (Czech, or its latest revision) explain this setup. Change both together. Both also offer the web app.
+  - The README and `docs/Instalace_R05.md` (Czech, or its latest revision) explain this setup. Change both together. Both also offer the web app.
   - Read on 2027-01-01: Google names no exact worldwide date. Updates fail if the setup is off or was only allowed for 7 days. Installing with ADB stays free. The steps were not tried on a phone yet.
   - GrapheneOS is probably not affected, but I found no official statement.
 

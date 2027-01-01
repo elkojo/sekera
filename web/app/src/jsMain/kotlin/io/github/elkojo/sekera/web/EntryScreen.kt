@@ -85,7 +85,10 @@ class EntryScreen(private val app: App, private val group: Group, private val ro
                 payers()
                 shares()
             }
-            if (existing != null) button(t("delete"), "bad wide") { delete(existing) }
+            if (existing != null) {
+                button(t("history"), "wide") { app.leave { app.open("$parent/history/${existing.id}") } }
+                button(t("delete"), "bad wide") { delete(existing) }
+            }
         }
     }
 
