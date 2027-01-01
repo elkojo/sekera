@@ -14,7 +14,8 @@ Split shared expenses with friends: a trip, a flat, a party. Free and open sourc
 - Sharing with a QR code or a link. Everybody can add and change entries, and the history shows who did what.
 - Works offline. Every phone keeps the whole group.
 - Notifications about every change by others, checked every 15 minutes to 24 hours as you choose, or at once in instant mode.
-- Quick entry: sums in the amount field, copies of earlier entries, and a new group with the same people.
+- Nothing gets lost by accident: undo after deleting, a question before typed text is thrown away, and a hint if a bill was already entered.
+- Quick entry: sums in the amount field, extras on top of an equal split, copies of earlier entries, and a new group with the same people.
 - Finished groups can be archived.
 - Export to a CSV table, and import from one.
 - Backup to a file, encrypted if you choose a password. If you want, automatically every week to a folder that you choose.

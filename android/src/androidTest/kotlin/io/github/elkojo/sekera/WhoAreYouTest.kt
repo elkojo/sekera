@@ -47,8 +47,18 @@ class WhoAreYouTest {
     }
 
     @Test
+    fun isAskedRightAfterJoining() {
+        open()
+        ui.waitUntilAtLeastOneExists(hasText("Later"), 5000)
+        tap("Bob")
+        ui.waitUntil(5000) { group.me == "b" }
+        ui.waitUntilDoesNotExist(hasText("I am not in the list"), 5000)
+    }
+
+    @Test
     fun whoJoinedMustChooseBeforeAddingAnEntry() {
         open()
+        tap("Later")
         tap("Add entry")
         ui.onNode(hasText("New entry")).assertDoesNotExist()
         tap("Bob")
@@ -60,6 +70,7 @@ class WhoAreYouTest {
     @Test
     fun whoIsNotInTheListCanBeAdded() {
         open()
+        tap("Later")
         tap("Add entry")
         tap("I am not in the list")
         ui.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("Cyril")

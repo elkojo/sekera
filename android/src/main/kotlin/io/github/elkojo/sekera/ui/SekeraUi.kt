@@ -11,7 +11,9 @@ import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
@@ -52,6 +54,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import sekera.core.Change
+import sekera.core.Entry
 import sekera.core.Payment
 import sekera.core.exportCsv
 
@@ -110,6 +113,9 @@ fun SekeraUi(app: SekeraApp, incoming: MutableStateFlow<Incoming?>) = SekeraThem
     fun asMember(group: Group, action: () -> Unit) {
         if (group.mustSayWho) waiting = group.id to action else action()
     }
+
+    /** What was just deleted, until the message about it is gone. */
+    var deleted by remember { mutableStateOf<Pair<String, Entry>?>(null) }
 
     /** For pulling down. Goes on even if the user leaves the screen. */
     fun checkNow(shared: List<Group>): (suspend () -> Int)? {
@@ -209,6 +215,22 @@ fun SekeraUi(app: SekeraApp, incoming: MutableStateFlow<Incoming?>) = SekeraThem
             }
             val messages = remember { SnackbarHostState() }
             val resources = LocalResources.current
+            // Asks as soon as the data is here, which can be a moment after joining.
+            var later by rememberSaveable { mutableStateOf(false) }
+            if (group.mustSayWho && !later && waiting == null) {
+                WhoAreYouDialog(group, close = { later = true }, closeText = R.string.later) { changes, me -> scope.launch { groups.change(group.id, changes, me) } }
+            }
+            LaunchedEffect(deleted) {
+                val (id, old) = deleted ?: return@LaunchedEffect
+                try {
+                    val result = messages.showSnackbar(resources.getString(R.string.entry_deleted), resources.getString(R.string.undo), duration = SnackbarDuration.Long)
+                    if (result == SnackbarResult.ActionPerformed) {
+                        change(id, Change.SetEntry(old, basedOn = groups.all.value?.get(id)?.state?.history?.get(old.id)?.last()?.operation))
+                    }
+                } finally {
+                    deleted = null
+                }
+            }
             val create = rememberLauncherForActivityResult(CreateDocument("text/csv")) { uri: Uri? ->
                 if (uri != null) scope.launch {
                     val saved = withContext(Dispatchers.IO) {
@@ -227,6 +249,7 @@ fun SekeraUi(app: SekeraApp, incoming: MutableStateFlow<Incoming?>) = SekeraThem
                 openEntry = { nav.navigate("group/${group.id}/entry?id=$it") },
                 newEntry = { asMember(group) { nav.navigate("group/${group.id}/entry") } },
                 markPaid = { asMember(group) { nav.navigate("group/${group.id}/entry?from=${it.from}&to=${it.to}&amount=${it.amount}") } },
+                markAllPaid = { asMember(group) { change(group.id, *EntryForm.repayAll(group).map { Change.SetEntry(it) }.toTypedArray()) } },
                 check = checkNow(listOf(group)),
                 explain = { nav.navigate("group/${group.id}/member/$it") },
                 archived = group.id in app.settings.archived,
@@ -274,7 +297,7 @@ fun SekeraUi(app: SekeraApp, incoming: MutableStateFlow<Incoming?>) = SekeraThem
             val group = entry.group() ?: return@composable
             val id = entry.arguments?.getString("id")
             EntryScreen(
-                group, isNew = id == null, app.settings, app.rates,
+                group, isNew = id == null, isCopy = entry.arguments?.getString("copy") != null, app.settings, app.rates,
                 start = {
                     val from = entry.arguments?.getString("from")
                     val existing = group.state.entries[id] ?: group.state.incomplete[id]
@@ -298,8 +321,13 @@ fun SekeraUi(app: SekeraApp, incoming: MutableStateFlow<Incoming?>) = SekeraThem
                 },
                 delete = { deletedId, basedOn ->
                     asMember(group) {
-                        change(group.id, Change.DeleteEntry(deletedId, basedOn))
-                        nav.popBackStack()
+                        val old = group.state.entries[deletedId] ?: group.state.incomplete[deletedId]
+                        scope.launch {
+                            groups.change(group.id, listOf(Change.DeleteEntry(deletedId, basedOn)))
+                            if (old != null) deleted = group.id to old
+                        }
+                        // The message with "Undo" is there.
+                        nav.popBackStack("group/{group}", inclusive = false)
                     }
                 },
                 history = { nav.navigate("group/${group.id}/history/$it") },

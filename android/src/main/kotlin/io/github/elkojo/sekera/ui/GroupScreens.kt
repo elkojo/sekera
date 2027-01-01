@@ -46,6 +46,8 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.FilterChip
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -146,7 +148,9 @@ fun GroupListScreen(
 private fun GroupItem(group: Group, open: (String) -> Unit) {
     ListItem(
         headlineContent = { Text(group.name) },
-        supportingContent = { Text(myBalance(group)) },
+        supportingContent = {
+            if (group.mustSayWho) Text(stringResource(R.string.who_are_you), color = MaterialTheme.colorScheme.error) else Text(myBalance(group))
+        },
         modifier = Modifier.clickable { open(group.id) },
     )
     HorizontalDivider()
@@ -156,7 +160,7 @@ private fun GroupItem(group: Group, open: (String) -> Unit) {
 fun GroupScreen(
     group: Group, back: () -> Unit, edit: () -> Unit, deleted: () -> Unit,
     share: () -> Unit, remove: () -> Unit, setMe: (List<Change>, String) -> Unit,
-    openEntry: (String) -> Unit, newEntry: () -> Unit, markPaid: (Payment) -> Unit, check: (suspend () -> Int)?,
+    openEntry: (String) -> Unit, newEntry: () -> Unit, markPaid: (Payment) -> Unit, markAllPaid: () -> Unit, check: (suspend () -> Int)?,
     explain: (String) -> Unit, archived: Boolean, archive: (Boolean) -> Unit, samePeople: () -> Unit, export: () -> Unit, news: Flow<String>, messages: SnackbarHostState,
 ) {
     LaunchedEffect(news) { news.collectLatest { messages.showSnackbar(it, duration = SnackbarDuration.Long) } }
@@ -198,14 +202,14 @@ fun GroupScreen(
                     if (group.lostAccess) Warning(stringResource(R.string.lost_access))
                     if (group.currency == null) Text(stringResource(R.string.waiting_for_data), Modifier.padding(24.dp))
                     if (group.mustSayWho) {
-                        Column(Modifier.padding(16.dp)) {
+                        Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer).padding(16.dp)) {
                             Text(stringResource(R.string.who_are_you), style = MaterialTheme.typography.titleMedium)
                             WhoAreYou(group, setMe)
                         }
                     }
                     if (group.state.needsUpdate) Warning(stringResource(R.string.needs_update))
                     if (group.state.incomplete.isNotEmpty()) Warning(stringResource(R.string.incomplete, group.state.incomplete.size))
-                    if (tab == 0) Entries(group, openEntry) else Balances(group, markPaid, explain)
+                    if (tab == 0) Entries(group, openEntry) else Balances(group, markPaid, markAllPaid, explain)
                 }
             }
         }
@@ -241,11 +245,11 @@ private fun WhoAreYou(group: Group, choose: (List<Change>, String) -> Unit) = Co
 }
 
 @Composable
-fun WhoAreYouDialog(group: Group, close: () -> Unit, choose: (List<Change>, String) -> Unit) = AlertDialog(
+fun WhoAreYouDialog(group: Group, close: () -> Unit, closeText: Int = R.string.cancel, choose: (List<Change>, String) -> Unit) = AlertDialog(
     onDismissRequest = close,
     title = { Text(stringResource(R.string.who_are_you)) },
     text = { Column(Modifier.verticalScroll(rememberScrollState())) { WhoAreYou(group, choose) } },
-    confirmButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } },
+    confirmButton = { TextButton(close) { Text(stringResource(closeText)) } },
 )
 
 @Composable
@@ -292,17 +296,45 @@ private fun Entries(group: Group, open: (String) -> Unit) {
     val entries = remember(group) { (group.state.entries + group.state.incomplete).values.sortedWith(compareByDescending<Entry> { it.time }.thenBy { it.id }) }
     if (entries.isEmpty() && group.currency != null) Text(stringResource(R.string.no_entries), Modifier.padding(24.dp))
     var search by rememberSaveable { mutableStateOf("") }
-    val found = remember(entries, search) { entries.filter { matches(group, it, search) } }
+    var person by rememberSaveable { mutableStateOf<String?>(null) }
+    var currency by rememberSaveable { mutableStateOf<String?>(null) }
+    val found = remember(entries, search, person, currency) {
+        entries.filter { entry ->
+            matches(group, entry, search) && (currency == null || entry.currency == currency) &&
+                (person == null || (entry.paidBy + entry.splitBetween).any { it.member == person })
+        }
+    }
     LazyColumn(contentPadding = PaddingValues(bottom = 96.dp)) {
         item(key = "header") { Summary(group, entries.size) }
-        if (entries.size >= SEARCH_FROM || search.isNotEmpty()) item(key = "search") {
+        if (entries.size >= SEARCH_FROM || search.isNotEmpty() || person != null || currency != null) item(key = "search") {
             OutlinedTextField(
                 search, { search = it }, Modifier.fillMaxWidth().padding(16.dp, 8.dp), singleLine = true, label = { Text(stringResource(R.string.search)) },
                 trailingIcon = if (search.isEmpty()) null else ({ IconButton({ search = "" }) { Icon(Icons.Default.Clear, stringResource(R.string.clear)) } }),
             )
+            val currencies = remember(entries) { entries.map { it.currency }.distinct().sorted() }
+            FlowRow(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
+                if (group.me != null) FilterChip(person == group.me, { person = if (person == group.me) null else group.me }, { Text(stringResource(R.string.only_mine)) })
+                val people = group.state.members.values.filter { it.id != group.me }.sortedBy { it.name.lowercase() }.map { it.id to it.name }
+                FilterMenu(R.string.person, R.string.all, people, person.takeIf { it != group.me }) { person = it }
+                if (currencies.size > 1 || currency != null) FilterMenu(R.string.currency, R.string.any_currency, currencies.map { it to it }, currency) { currency = it }
+            }
             if (found.isEmpty()) Text(stringResource(R.string.nothing_found), Modifier.padding(24.dp))
         }
         byMonth(group, found) { entry -> EntryItem(group, entry, Modifier.clickable { open(entry.id) }) }
+    }
+}
+
+/** Shows [label] until something is chosen. */
+@Composable
+private fun FilterMenu(label: Int, any: Int, options: List<Pair<String, String>>, chosen: String?, choose: (String?) -> Unit) = Box {
+    var open by remember { mutableStateOf(false) }
+    FilterChip(
+        chosen != null, { open = true }, { Text(options.find { it.first == chosen }?.second ?: stringResource(label)) },
+        trailingIcon = { Icon(Icons.Default.KeyboardArrowDown, null) },
+    )
+    DropdownMenu(open, { open = false }) {
+        DropdownMenuItem({ Text(stringResource(any)) }, { open = false; choose(null) })
+        for ((value, text) in options) DropdownMenuItem({ Text(text) }, { open = false; choose(value) })
     }
 }
 
@@ -404,7 +436,7 @@ fun EntryItem(group: Group, entry: Entry, modifier: Modifier = Modifier, person:
 }
 
 @Composable
-private fun Balances(group: Group, markPaid: (Payment) -> Unit, explain: (String) -> Unit) {
+private fun Balances(group: Group, markPaid: (Payment) -> Unit, markAllPaid: () -> Unit, explain: (String) -> Unit) {
     val context = LocalContext.current
     val currency = group.currency ?: return
     val payments = remember(group) { suggestPayments(group.balances) }
@@ -439,6 +471,14 @@ private fun Balances(group: Group, markPaid: (Payment) -> Unit, explain: (String
             val lines = payments.map { stringResource(R.string.pays, group.nameOf(it.from), group.nameOf(it.to)) + ", " + display(it.amount, currency) }
             val all = stringResource(R.string.reminder, group.name, "\n" + lines.joinToString("\n"))
             OutlinedButton({ sendText(context, all) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.remind_all)) }
+            var asking by remember { mutableStateOf(false) }
+            OutlinedButton({ asking = true }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.mark_all_paid)) }
+            if (asking) AlertDialog(
+                onDismissRequest = { asking = false }, title = { Text(stringResource(R.string.mark_all_paid)) },
+                text = { Text(stringResource(R.string.mark_all_question) + "\n\n" + lines.joinToString("\n"), Modifier.verticalScroll(rememberScrollState())) },
+                confirmButton = { TextButton({ asking = false; markAllPaid() }) { Text(stringResource(R.string.mark_paid)) } },
+                dismissButton = { TextButton({ asking = false }) { Text(stringResource(R.string.cancel)) } },
+            )
         }
     }
 }
@@ -456,11 +496,16 @@ private class GroupDraft(group: Group?, val start: NewGroup?) : ViewModel() {
             ?: List(2) { MemberDraft(randomId()) },
     )
     var me by mutableStateOf(if (group != null) group.me else if (start != null) start.me else members.first().id)
+
+    private fun content() = listOf(name, currency, members, me)
+    private val original = content()
+    val changed get() = content() != original
 }
 
 @Composable
 fun GroupEditScreen(group: Group?, back: () -> Unit, save: (List<Change>, me: String?) -> Unit, remove: (() -> Unit)? = null, start: NewGroup? = null) {
     val draft = viewModel { GroupDraft(group, start) }
+    val leaving = askBeforeLeaving(draft.changed, back)
     val imported = draft.start?.entries.orEmpty()
     var asking by remember { mutableStateOf(false) }
     val known = group?.state?.members.orEmpty()
@@ -477,7 +522,7 @@ fun GroupEditScreen(group: Group?, back: () -> Unit, save: (List<Change>, me: St
     }
 
     Screen(
-        stringResource(if (group == null) R.string.new_group else R.string.edit_group), back,
+        stringResource(if (group == null) R.string.new_group else R.string.edit_group), { leaving(back) },
         actions = {
             TextButton(
                 {

@@ -93,6 +93,45 @@ class EntryFormTest {
     }
 
     @Test
+    fun extrasComeOnTopOfAnEqualSplit() {
+        val form = EntryForm.new(group()).copy(amount = "100", extras = mapOf("a" to "10", "c" to ""))
+        val entry = form.toEntry()!!
+        assertEquals(SplitMode.EXACT, entry.splitMode)
+        assertEquals(listOf(Part("a", 4000), Part("b", 3000), Part("c", 3000)), entry.splitBetween)
+        // Cents that cannot be divided
+        assertEquals(10000, form.copy(extras = mapOf("b" to "0,01")).toEntry()!!.splitBetween.sumOf { it.value })
+        // Extras of somebody who does not take part do not count, and no extras is a normal equal split.
+        assertEquals(listOf(Part("b", 5000), Part("c", 5000)), form.copy(sharing = setOf("b", "c")).toEntry()!!.splitBetween.map { it.copy(value = 5000) })
+        assertEquals(SplitMode.EQUAL, form.copy(sharing = setOf("b", "c")).toEntry()!!.splitMode)
+        assertEquals(SplitMode.EQUAL, form.copy(extras = emptyMap()).toEntry()!!.splitMode)
+        // Everything can be extras, but not more than that.
+        assertEquals(listOf(Part("a", 10000)), form.copy(extras = mapOf("a" to "100")).toEntry()!!.splitBetween)
+        assertEquals(Problem.EXTRAS, form.copy(extras = mapOf("a" to "100,01")).problem)
+        assertEquals(Problem.EXTRAS, form.copy(extras = mapOf("a" to "x")).problem)
+    }
+
+    @Test
+    fun sameAmountOnTheSameDayIsNoticed() {
+        val first = EntryForm.new(group(), now = 1_000_000).copy(amount = "90").toEntry()!!
+        val group = group(Change.SetEntry(first))
+        val form = EntryForm.new(group, now = 1_060_000).copy(amount = "90")
+        assertEquals(first, form.similarIn(group))
+        assertNull(form.copy(amount = "91").similarIn(group))
+        assertNull(form.copy(time = form.time + 3 * 86_400_000L).similarIn(group))
+        assertNull(form.copy(kind = Kind.INCOME).similarIn(group))
+        assertNull(EntryForm.edit(group, first).similarIn(group))
+    }
+
+    @Test
+    fun everythingCanBePaidAtOnce() {
+        val dinner = EntryForm.new(group()).copy(amount = "100").toEntry()!!
+        val repayments = EntryForm.repayAll(group(Change.SetEntry(dinner)))
+        assertEquals(2, repayments.size)
+        val after = group(*(listOf(dinner) + repayments).map { Change.SetEntry(it) }.toTypedArray())
+        assertEquals(emptyList(), EntryForm.repayAll(after))
+    }
+
+    @Test
     fun copyIsANewEntry() {
         val entry = EntryForm.new(group()).copy(amount = "10", currency = eur, rate = "24.5", note = "Beer").toEntry()!!
         val copy = EntryForm.copyOf(group(Change.SetEntry(entry)), entry, now = 5)

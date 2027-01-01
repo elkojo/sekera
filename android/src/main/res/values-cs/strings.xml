@@ -135,7 +135,7 @@
     <string name="instant_help">Udržuje stálé spojení. Spotřebuje víc baterie a Android zobrazí trvalé oznámení.</string>
     <string name="waiting_for_data">Čekám na data skupiny. Je potřeba připojení, nebo soubor se změnami od kamaráda.</string>
     <string name="who_are_you">Kdo jste?</string>
-    <string name="who_are_you_help">Uvidíte pak svůj zůstatek a ostatní poznají, které změny jsou vaše.</string>
+    <string name="who_are_you_help">Je v seznamu vaše jméno? Klepněte na něj. Uvidíte pak svůj zůstatek a ostatní poznají, které změny jsou vaše.</string>
     <string name="remove_shared_question">Odebrat skupinu z tohoto telefonu? Ostatním zůstane. K návratu budete potřebovat novou pozvánku.</string>
     <string name="channel_news">Změny ve skupinách</string>
     <string name="channel_service">Okamžitá oznámení</string>
@@ -257,4 +257,22 @@
     <string name="auto_backup_open">Tyto soubory nemají heslo.</string>
     <string name="auto_backup_locked">Tyto soubory mají vaše heslo.</string>
     <string name="backup_now">Uložit hned teď</string>
+    <string name="later">Později</string>
+    <string name="discard_question">Zahodit, co jste změnili?</string>
+    <string name="discard">Zahodit</string>
+    <string name="keep_editing">Pokračovat v úpravách</string>
+    <string name="entry_deleted">Položka smazána.</string>
+    <string name="undo">Vrátit</string>
+    <string name="duplicate">Není to tu už?</string>
+    <string name="duplicate_help">Položka se stejnou částkou už v tento den existuje: %1$s</string>
+    <string name="save_anyway">Přesto uložit</string>
+    <string name="mark_all_paid">Označit vše jako zaplacené</string>
+    <string name="mark_all_question">Přidá tyto splátky pro všechny ve skupině:</string>
+    <string name="only_mine">Jen moje</string>
+    <string name="person">Člověk</string>
+    <string name="any_currency">Všechny měny</string>
+    <string name="extras">Někdo měl něco navíc</string>
+    <string name="extras_help">Zadejte, co měl někdo jen pro sebe. Zbytek se rozdělí rovným dílem. Při pozdější úpravě uvidíte přesné částky.</string>
+    <string name="extra">Navíc</string>
+    <string name="problem_extras">Částky navíc musí být platné a dohromady nejvýše celek.</string>
 </resources>

@@ -155,3 +155,13 @@ Decided by the owner: language as a setting, Slovak, all four functions below, o
 - [ ] Slovak read by a native speaker
 - [ ] Relay test on 2027-01-14, then choose the default relays
 - [ ] Remove `signAgain` just before 1.0.0
+
+## Version 0.6.0: quicker and safer entry
+
+Chosen by the owner. No change of the stored data.
+
+- [x] "Who are you?" opens by itself after joining (reported by the owner: easy to overlook before)
+- [x] F22 ask before typed text is thrown away, F21 undo after deleting, F39 possible duplicate
+- [x] F13 mark everything as paid, F1 and F30 filters, F27 equal split with extras
+- [x] Tests, lint, release build on an emulator
+- [ ] Released, and on Zapstore

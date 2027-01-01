@@ -2,7 +2,7 @@
 
 A free and open source app for splitting group expenses. It has sharing and notifications, and nobody has to run a server. In Czech, "mít sekeru" (to have an axe) means to owe money.
 
-Revision R13, 2027-01-01. This file must keep the name `CLAUDE.md` so that Claude Code loads it. All other project documents use `_R00`, `_R01`, and so on.
+Revision R14, 2027-01-01. This file must keep the name `CLAUDE.md` so that Claude Code loads it. All other project documents use `_R00`, `_R01`, and so on.
 
 **Status:** Phases 1 to 3 are done: groups can be shared between phones. The owner tried sharing, notifications on GrapheneOS, and update files through Signal and WhatsApp on real phones, and all of it works (reported 2027-01-01). The relay test of Phase 0 runs until 2027-01-14, see `docs/Relay_Test_R00.md`. Early test versions are published on Zapstore, so that the owner can install them easily. CSV import and export exist since 0.4.0, automatic backup and Slovak since 0.5.0. Next: the rest of Phase 4.
 
@@ -67,7 +67,7 @@ Join a group, see balances, add and edit entries, mark as paid.
 
 ### Later, only if asked for
 
-The rolling list of ideas is `docs/Feature_Ideas_R04.md`, or its latest revision. Nothing in it is decided.
+The rolling list of ideas is `docs/Feature_Ideas_R05.md`, or its latest revision. Nothing in it is decided.
 
 Recurring expenses, receipt photos, categories and statistics, switching debt minimization off, UnifiedPush, Tor.
 
@@ -141,7 +141,7 @@ Rejected alternatives:
 
 ### Identity
 
-- Members are entries in the group. A device claims a member with "This is me". One member can have several devices. Whoever creates a group is linked at once. Whoever joins is asked before the first change, otherwise the others would read "Somebody added". The claim is stored together with the change.
+- Members are entries in the group. A device claims a member with "This is me". One member can have several devices. Whoever creates a group is linked at once. Whoever joins is asked in a dialog as soon as the data is there, and again before the first change, otherwise the others would read "Somebody added". Until then the group list shows "Who are you?". The claim is stored together with the change.
 - The device key signs all operations. Amber (NIP-55) signs one statement that links the Nostr profile to the device key, so it is not needed for every expense.
 - The app never asks for, sees or stores an `nsec`.
 - Lost phone: restore the backup file, or have a friend send a new invite and claim the same member again. The backup holds the group secrets but not the device key, because two phones must never sign as the same one.
@@ -198,6 +198,8 @@ Rejected alternatives:
 - The text size is set in `MainActivity.attachBaseContext`, because a Compose setting would not reach dialogs and menus.
 - `Choice` turns into separate chips when a text does not fit. Use it instead of segmented buttons.
 - Automatic backup: `AutoBackup` writes into a folder chosen through Android's file picker. It reads the new file again before it deletes old ones, and deletes only files with this phone's own name pattern. An empty backup is never written. If it fails, the list of groups says so.
+- "Somebody had extras" is a helper in the form for an equal split. It is saved as exact amounts, because the stored format has nothing for it.
+- Use `askBeforeLeaving` on every screen where typed text could be lost.
 - `GroupState.statement` explains a balance. The share is calculated from the other numbers, so that the sums on the screen always add up.
 - Language: Android 13 and newer keeps the choice itself. For older versions `Language.kt` sets it in `attachBaseContext` and for notifications. To try that path on a new emulator, change `byAndroid` for a moment.
 - Android's own backup and phone transfer are switched off, because two phones must never share a device ID.

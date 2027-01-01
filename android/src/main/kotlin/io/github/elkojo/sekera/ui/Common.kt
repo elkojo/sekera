@@ -2,6 +2,7 @@ package io.github.elkojo.sekera.ui
 
 import android.content.Context
 import android.text.format.DateFormat
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -139,6 +140,21 @@ fun Screen(
     snackbarHost = snackbar,
     content = content,
 )
+
+/** Going back asks first if something [changed] that would be lost. Use the result for every other way out as well. */
+@Composable
+fun askBeforeLeaving(changed: Boolean, back: () -> Unit): (() -> Unit) -> Unit {
+    var leave by remember { mutableStateOf<(() -> Unit)?>(null) }
+    BackHandler(changed) { leave = back }
+    leave?.let {
+        AlertDialog(
+            onDismissRequest = { leave = null }, text = { Text(stringResource(R.string.discard_question)) },
+            confirmButton = { TextButton({ leave = null; it() }) { Text(stringResource(R.string.discard)) } },
+            dismissButton = { TextButton({ leave = null }) { Text(stringResource(R.string.keep_editing)) } },
+        )
+    }
+    return { action -> if (changed) leave = action else action() }
+}
 
 /** The variant with separate text and icon parameters hides its text from screen readers. */
 @Composable

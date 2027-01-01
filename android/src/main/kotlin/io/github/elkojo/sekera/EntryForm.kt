@@ -12,6 +12,7 @@ import sekera.core.convert
 import sekera.core.formatAmount
 import sekera.core.parseAmount
 import sekera.core.rateOf
+import sekera.core.suggestPayments
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -43,8 +44,10 @@ data class EntryForm(
     val sharing: Set<String>,
     val weights: Map<String, String>,
     val exact: Map<String, String>,
+    /** What some people had on top of an equal split, or null if nobody did. Saved as exact amounts. */
+    val extras: Map<String, String>? = null,
 ) {
-    enum class Problem { AMOUNT, RATE, PAYER, PAID_TOTAL, RECEIVER, NOBODY, WEIGHTS, EXACT_TOTAL }
+    enum class Problem { AMOUNT, RATE, PAYER, PAID_TOTAL, RECEIVER, NOBODY, WEIGHTS, EXACT_TOTAL, EXTRAS }
 
     val isForeign get() = currency != groupCurrency
     /** The amount can be a sum such as "12.50 + 3". */
@@ -80,8 +83,31 @@ data class EntryForm(
             splitMode == SplitMode.EXACT &&
                 (sharing.any { exact[it].orEmpty().isNotBlank() && parseAmount(exact[it].orEmpty(), currency) == null } || exactTotal != total) ->
                 Problem.EXACT_TOTAL
+            splitMode == SplitMode.EQUAL && extras != null &&
+                (sharing.any { extras[it].orEmpty().isNotBlank() && parseAmount(extras[it].orEmpty(), currency) == null } || extraParts.sumOf { it.value } > total!!) ->
+                Problem.EXTRAS
             else -> null
         }
+
+    private val extraParts: List<Part>
+        get() = if (splitMode != SplitMode.EQUAL || kind == Kind.REPAYMENT) emptyList()
+        else sharing.mapNotNull { m -> parseAmount(extras?.get(m).orEmpty(), currency)?.takeIf { it > 0 }?.let { Part(m, it) } }
+
+    /** The extras, and an equal part of the rest for everybody. */
+    private fun withEqualRest(extra: List<Part>, total: Long): List<Part> {
+        val people = sharing.sorted()
+        val rest = total - extra.sumOf { it.value }
+        // The first few get the cents that cannot be divided.
+        return people.mapIndexed { i, m ->
+            Part(m, (extra.find { it.member == m }?.value ?: 0) + rest / people.size + if (i < rest % people.size) 1 else 0)
+        }.filter { it.value > 0 }
+    }
+
+    /** An entry that is probably the same: two people often enter the same bill. */
+    fun similarIn(group: Group): Entry? = group.state.entries.values.find {
+        it.id != id && it.kind == kind && it.amount == total && it.currency == currency.code &&
+            Instant.ofEpochMilli(it.time).atZone(ZoneId.systemDefault()).toLocalDate() == day
+    }
 
     private fun weightOf(member: String) = weights[member]?.trim()?.toLongOrNull()?.takeIf { it in 1..1000 }
 
@@ -103,8 +129,10 @@ data class EntryForm(
         } else {
             listOf(Part(payer!!, total))
         }
+        val extra = extraParts
         val split = when {
             repayment -> listOf(Part(receiver!!, 1))
+            extra.isNotEmpty() -> withEqualRest(extra, total)
             splitMode == SplitMode.EQUAL -> sharing.map { Part(it, 1) }
             splitMode == SplitMode.WEIGHT -> sharing.map { Part(it, weightOf(it)!!) }
             else -> sharing.mapNotNull { m -> parseAmount(exact[m].orEmpty(), currency)?.takeIf { it > 0 }?.let { Part(m, it) } }
@@ -115,7 +143,7 @@ data class EntryForm(
             null
         }
         return Entry(
-            id, kind, total, currency.code, paidBy.sortedBy { it.member }, if (repayment) SplitMode.EQUAL else splitMode,
+            id, kind, total, currency.code, paidBy.sortedBy { it.member }, if (repayment) SplitMode.EQUAL else if (extra.isNotEmpty()) SplitMode.EXACT else splitMode,
             split.sortedBy { it.member }, conversion, note.trim(), time,
         ).takeIf { it.isWellFormed() }
     }
@@ -137,6 +165,9 @@ data class EntryForm(
         fun repayment(group: Group, payment: Payment): EntryForm = new(group).copy(
             kind = Kind.REPAYMENT, payer = payment.from, receiver = payment.to, amount = formatAmount(payment.amount, group.currency!!),
         )
+
+        /** Everything that is still owed, as repayments. */
+        fun repayAll(group: Group): List<Entry> = suggestPayments(group.balances).mapNotNull { repayment(group, it).toEntry() }
 
         fun edit(group: Group, entry: Entry): EntryForm {
             val currency = Currency.of(entry.currency)!!

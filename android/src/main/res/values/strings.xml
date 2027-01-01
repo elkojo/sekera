@@ -136,7 +136,7 @@
     <string name="instant_help">Keeps a connection open all the time. Uses more battery, and Android shows a permanent notification.</string>
     <string name="waiting_for_data">Waiting for the group\'s data. This needs a connection, or an update file from a friend.</string>
     <string name="who_are_you">Who are you?</string>
-    <string name="who_are_you_help">Then you see your own balance, and the others know which changes are yours.</string>
+    <string name="who_are_you_help">Is your name in the list? Then tap it. You will see your balance, and the others can tell which changes are yours.</string>
     <string name="remove_shared_question">Remove this group from this phone? The others keep it. To come back, you need a new invite.</string>
     <string name="channel_news">Changes in groups</string>
     <string name="channel_service">Instant notifications</string>
@@ -248,4 +248,22 @@
     <string name="auto_backup_open">These files have no password.</string>
     <string name="auto_backup_locked">These files have your password.</string>
     <string name="backup_now">Save one now</string>
+    <string name="later">Later</string>
+    <string name="discard_question">Throw away what you changed?</string>
+    <string name="discard">Throw away</string>
+    <string name="keep_editing">Keep editing</string>
+    <string name="entry_deleted">Entry deleted.</string>
+    <string name="undo">Undo</string>
+    <string name="duplicate">Already entered?</string>
+    <string name="duplicate_help">There is already an entry with the same amount on this day: %1$s</string>
+    <string name="save_anyway">Save anyway</string>
+    <string name="mark_all_paid">Mark everything as paid</string>
+    <string name="mark_all_question">Adds these repayments for everybody in the group:</string>
+    <string name="only_mine">Only mine</string>
+    <string name="person">Person</string>
+    <string name="any_currency">Any currency</string>
+    <string name="extras">Somebody had extras</string>
+    <string name="extras_help">Type what somebody had only for themselves. The rest is split equally. If you edit the entry later, you will see exact amounts.</string>
+    <string name="extra">Extra</string>
+    <string name="problem_extras">The extras must be amounts, and together not more than the total.</string>
 </resources>

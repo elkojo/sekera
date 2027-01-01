@@ -72,7 +72,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 
 /** Keeps what was typed when the phone is rotated. */
-private class FormHolder(start: EntryForm, private val group: Group, private val settings: Settings, private val rates: Rates) : ViewModel() {
+private class FormHolder(private val start: EntryForm, private val group: Group, private val settings: Settings, private val rates: Rates) : ViewModel() {
     var form by mutableStateOf(start)
     var automaticRates by mutableStateOf(settings.automaticRates)
         private set
@@ -81,6 +81,7 @@ private class FormHolder(start: EntryForm, private val group: Group, private val
     var failed by mutableStateOf(false)
         private set
     private var request: Job? = null
+    val changed get() = form != start
 
     fun chooseCurrency(currency: Currency) {
         form = form.copy(currency = currency).withTypedRate(EntryForm.lastRate(group, currency))
@@ -138,7 +139,7 @@ private val decimal = KeyboardOptions(keyboardType = KeyboardType.Decimal)
 
 @Composable
 fun EntryScreen(
-    group: Group, isNew: Boolean, settings: Settings, rates: Rates, start: () -> EntryForm, back: () -> Unit,
+    group: Group, isNew: Boolean, isCopy: Boolean, settings: Settings, rates: Rates, start: () -> EntryForm, back: () -> Unit,
     save: (Entry, basedOn: String?) -> Unit, delete: (id: String, basedOn: String) -> Unit, history: (String) -> Unit, copy: (String) -> Unit,
 ) {
     val holder = viewModel { FormHolder(start(), group, settings, rates) }
@@ -149,11 +150,31 @@ fun EntryScreen(
     val involved = remember { form.sharing + form.paid.keys + setOfNotNull(form.payer, form.receiver) }
     val members = group.state.members.values.filter { it.active || it.id in involved }.sortedBy { it.name.lowercase() }
     var tried by remember { mutableStateOf(false) }
+    val leaving = askBeforeLeaving(holder.changed, back)
+    var similar by remember { mutableStateOf<Entry?>(null) }
+    similar?.let {
+        AlertDialog(
+            onDismissRequest = { similar = null }, title = { Text(stringResource(R.string.duplicate)) },
+            text = {
+                val what = listOf(it.note, display(it.amount, form.currency), it.paidBy.joinToString { part -> group.nameOf(part.member) }, displayDate(it.time))
+                Text(stringResource(R.string.duplicate_help, what.filter(String::isNotEmpty).joinToString(" · ")))
+            },
+            confirmButton = { TextButton({ similar = null; form.toEntry()?.let { entry -> save(entry, form.basedOn) } }) { Text(stringResource(R.string.save_anyway)) } },
+            dismissButton = { TextButton({ similar = null }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
 
     Screen(
-        stringResource(if (isNew) R.string.new_entry else R.string.edit_entry), back,
+        stringResource(if (isNew) R.string.new_entry else R.string.edit_entry), { leaving(back) },
         actions = {
-            TextButton({ tried = true; form.toEntry()?.let { save(it, form.basedOn) } }) { Text(stringResource(R.string.save)) }
+            TextButton({
+                tried = true
+                form.toEntry()?.let { entry ->
+                    // Who makes a copy wants a second one.
+                    similar = if (isNew && !isCopy) form.similarIn(group) else null
+                    if (similar == null) save(entry, form.basedOn)
+                }
+            }) { Text(stringResource(R.string.save)) }
         },
     ) { padding ->
         Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(16.dp)) {
@@ -216,7 +237,7 @@ fun EntryScreen(
             if (!isNew) {
                 Row(Modifier.fillMaxWidth().padding(top = 16.dp), Arrangement.SpaceBetween) {
                     TextButton({ history(form.id) }) { Text(stringResource(R.string.history)) }
-                    TextButton({ copy(form.id) }) { Text(stringResource(R.string.copy)) }
+                    TextButton({ leaving { copy(form.id) } }) { Text(stringResource(R.string.copy)) }
                     TextButton({ form.basedOn?.let { delete(form.id, it) } }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
                 }
             }
@@ -257,6 +278,7 @@ private fun textOf(problem: Problem) = when (problem) {
     Problem.NOBODY -> R.string.problem_nobody
     Problem.WEIGHTS -> R.string.problem_weights
     Problem.EXACT_TOTAL -> R.string.problem_exact_total
+    Problem.EXTRAS -> R.string.problem_extras
 }
 
 @Composable
@@ -289,6 +311,10 @@ private fun Shares(form: EntryForm, members: List<Member>, set: (EntryForm.() ->
         TextButton({ set { copy(sharing = members.filter { it.active }.map { it.id }.toSet()) } }) { Text(stringResource(R.string.all)) }
         TextButton({ set { copy(sharing = emptySet()) } }) { Text(stringResource(R.string.none)) }
     }
+    if (form.splitMode == SplitMode.EQUAL && members.size > 1) {
+        FilterChip(form.extras != null, { set { copy(extras = if (extras == null) emptyMap() else null) } }, { Text(stringResource(R.string.extras)) })
+        if (form.extras != null) Text(stringResource(R.string.extras_help), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+    }
     val shares = remember(form) { form.toEntry()?.shares()?.associate { it.member to it.value }.orEmpty() }
     for (member in members) {
         val included = member.id in form.sharing
@@ -306,6 +332,14 @@ private fun Shares(form: EntryForm, members: List<Member>, set: (EntryForm.() ->
                     form.weights[member.id].orEmpty(), { set { copy(weights = weights + (member.id to it)) } },
                     Modifier.padding(start = 8.dp).width(80.dp).semantics { contentDescription = "$weight, ${member.name}" },
                     singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text(weight, maxLines = 1) },
+                )
+            }
+            val extra = stringResource(R.string.extra)
+            if (included && form.splitMode == SplitMode.EQUAL && form.extras != null) {
+                OutlinedTextField(
+                    form.extras[member.id].orEmpty(), { set { copy(extras = extras.orEmpty() + (member.id to it)) } },
+                    Modifier.padding(start = 8.dp).width(96.dp).semantics { contentDescription = "$extra, ${member.name}" },
+                    singleLine = true, keyboardOptions = decimal, label = { Text(extra, maxLines = 1) },
                 )
             }
             // What comes out is last in the line, after what was typed.
