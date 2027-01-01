@@ -24,11 +24,34 @@ Split shared expenses with friends: a trip, a flat, a party. Free and open sourc
 
 ## Install
 
+Návod v češtině: [docs/Instalace_R00.md](docs/Instalace_R00.md)
+
 **With Zapstore:** install [Zapstore](https://zapstore.dev), search for Sekera and tap Install. Updates come the same way.
 
-**Without Zapstore:** open the [latest release](https://github.com/elkojo/sekera/releases/latest) on your phone and download the file that ends in `.apk`. Open it. Android asks once whether your browser may install apps. Allow it and tap Install. Later versions can be installed from within Sekera: Settings, App updates. You can check by hand, or let Sekera check every day, week or month.
+**Without Zapstore**, on your Android phone:
 
-Google plans to block apps of unregistered developers on most Android phones in 2027, unless you go through a one-time setup. This app's developer is not registered.
+1. Open the [latest release](https://github.com/elkojo/sekera/releases/latest) in your browser.
+2. Under "Assets", tap the file that ends in `.apk`. If the browser warns about this kind of file, download it anyway.
+3. Open the downloaded file. The first time, Android says that your browser may not install apps. Tap Settings, allow it, and go back.
+4. Tap Install. If Google Play Protect warns about an unknown app, look for the details and choose to install anyway.
+5. Open Sekera. You can now take the permission away from your browser again.
+
+Only install Sekera from this page or from Zapstore.
+
+**Updates without Zapstore:** in Sekera, open Settings, App updates. Check by hand, or let Sekera look for a new version every day, week or month. The first time, Android asks whether Sekera may install apps. Your groups stay.
+
+### If Android blocks the installation (from 2027)
+
+Google plans to block apps of developers who are not registered with Google. This concerns phones with Google Play and Android 8 or newer. It started in a few countries in September 2026 and is planned worldwide for 2027, without an exact date. The developer of Sekera is not registered. You can still install it after a one-time setup, which Google calls the "advanced flow":
+
+1. Turn on the developer options of your phone.
+2. Allow apps from unverified developers there, and confirm that nobody is talking you into it. If somebody on the phone is telling you to do this, stop: it is a common fraud.
+3. Restart the phone and unlock it.
+4. Wait one day, then confirm with your fingerprint, face or PIN.
+5. Choose "indefinitely" rather than 7 days. Otherwise updates of Sekera will fail later.
+6. Install Sekera as described above. Android still shows a warning, where you tap "Install Anyway".
+
+After that you can turn the developer options off again. Names in the menus can differ. This follows [Google's description](https://developer.android.com/developer-verification/guides/faq) as of January 2027 and was not tried on a phone yet. A web app that needs no installation is planned.
 
 ## Join a group
 

@@ -146,3 +146,12 @@ Decided by the owner: language as a setting, Slovak, all four functions below, o
 - Tried on the emulator with a real folder: 7 backups leave the newest 5, another file stays, the file opens with the password, a missing folder gives a warning on the main screen. The next run is planned in 7 days. A run by Android itself after a week was not waited for.
 - The language setting for Android before 13 was tried on Android 16 with the switch forced. Not tried on a real old phone.
 - The Slovak texts were written by Claude. A native speaker should read them.
+
+## Towards 1.0
+
+- [x] Owner, real phones: sharing by link and QR code, notifications on GrapheneOS, update files through Signal and WhatsApp (all work, reported 2027-01-01)
+- [x] Install steps for friends, in the README and in Czech
+- [ ] Try Google's "advanced flow" on a stock phone when it is available here, and correct the steps
+- [ ] Slovak read by a native speaker
+- [ ] Relay test on 2027-01-14, then choose the default relays
+- [ ] Remove `signAgain` just before 1.0.0
