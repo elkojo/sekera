@@ -3,12 +3,19 @@
   --back: #fafbf8; --text: #14261c; --soft: #55635a; --line: #cfd8d0; --panel: #eef2ec; --tint: #dce8df;
   --main: #1f4d3a; --on-main: #fff; --button: #c9e8d6; --on-button: #06281a; --good: #1f4d3a; --bad: #b3261e;
 }
+/* The same colours twice: as the choice of the system, and as the choice in the settings. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme=light]) {
     --back: #111512; --text: #dce8df; --soft: #a5b3a9; --line: #3a423c; --panel: #1c211d; --tint: #2c3d33;
     --main: #9fd5b7; --on-main: #06281a; --button: #1f4d3a; --on-button: #c9e8d6; --good: #9fd5b7; --bad: #ffb4ab;
   }
 }
+:root[data-theme=dark] {
+  --back: #111512; --text: #dce8df; --soft: #a5b3a9; --line: #3a423c; --panel: #1c211d; --tint: #2c3d33;
+  --main: #9fd5b7; --on-main: #06281a; --button: #1f4d3a; --on-button: #c9e8d6; --good: #9fd5b7; --bad: #ffb4ab;
+}
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=dark] { color-scheme: dark; }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--back); color: var(--text); font: 1rem/1.45 system-ui, sans-serif; }
@@ -77,6 +84,11 @@ input:not([type=checkbox], [type=radio]), select, textarea { width: 100%; min-he
 .version { padding-bottom: .4rem; border-bottom: 1px solid var(--line); }
 .version h2, .version > p { margin: .7rem 1rem 0; }
 .version .row { border-bottom: 0; }
+button.item { display: block; width: 100%; min-height: 3rem; padding: .4rem 0; border-radius: .4rem; text-align: start; font-weight: 400; }
+button.item:not(.bad) { color: var(--text); }
+.share > .middle { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.camera { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: .6rem; background: #000; }
+textarea[aria-invalid=true] { border-color: var(--bad); }
 .end-buttons { display: flex; flex-wrap: wrap; justify-content: end; gap: .3rem; }
 dialog { width: min(26rem, calc(100vw - 2rem)); max-height: 85vh; overflow: auto; padding: 1.4rem; border: 0; border-radius: 1.5rem; background: var(--panel); color: var(--text); }
 dialog::backdrop { background: #0008; }

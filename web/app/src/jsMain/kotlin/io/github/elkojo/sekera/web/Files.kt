@@ -57,22 +57,17 @@ fun HTMLElement.backupScreen(app: App) {
 }
 
 /** For when no relay can be reached: all changes of a group as an encrypted file. */
-fun updateFile(app: App, group: Group) = dialog(t("update_file")) { close ->
-    add("p", text = t("update_file_help"))
-    val send = button(t("send_update_file"), "main wide") {}
-    send.disabled = true
-    add("p", text = t("web_open_update_help"))
-    button(t("web_open_update"), "wide") { close(); chooseFile(app, ::read) }
-    add("div", "end-buttons") { button(t("cancel"), "plain") { close() } }
-    // Made before the tap, because browsers open their share window only right after one.
-    app.scope.launch {
-        val file = app.groups.updateFile(group.id).encodeToByteArray()
-        send.disabled = false
-        send.onclick = {
-            close()
-            app.scope.launch { give(file, "update-${localDay(currentTime())}.sekera", share = true, "web_downloaded_send") }
+fun HTMLElement.updateFile(app: App, group: Group) {
+    add("h2", text = t("update_file"))
+    add("p", "soft small", t("update_file_help"))
+    button(t("send_update_file"), "wide") {
+        app.scope.launch {
+            val file = app.groups.updateFile(group.id).encodeToByteArray()
+            give(file, "update-${localDay(currentTime())}.sekera", share = true, "web_downloaded_send")
         }
     }
+    add("p", "soft small", t("web_open_update_help"))
+    button(t("web_open_update"), "wide") { chooseFile(app, ::read) }
 }
 
 /** Hands a file to the user: through the share window of the system if [share] is set and it takes such files, otherwise as a download. */
@@ -170,7 +165,7 @@ private suspend fun restore(app: App, file: ByteArray, password: String) {
         return toast(t("backup_not"))
     }
     keepStorage()
-    app.back("")
+    app.replace("")
     toast(t("backup_restored"))
 }
 

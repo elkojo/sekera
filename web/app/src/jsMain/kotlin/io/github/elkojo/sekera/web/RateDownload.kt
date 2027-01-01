@@ -2,17 +2,12 @@ package io.github.elkojo.sekera.web
 
 import io.github.elkojo.sekera.RateException
 import io.github.elkojo.sekera.Rates
-import kotlinx.browser.localStorage
 import kotlinx.browser.window
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.await
 import kotlin.js.Promise
 
-/** Off until the user turns it on, because the service then sees the IP address. */
-var automaticRates: Boolean
-    get() = runCatching { localStorage.getItem("automatic_rates") }.getOrNull() == "true"
-    set(value) { runCatching { localStorage.setItem("automatic_rates", "$value") } }
-
+/** The service itself is described in [Rates]. */
 val rates = Rates { address ->
     val stop = js("new AbortController()")
     val timer = window.setTimeout({ stop.abort() }, 10_000)

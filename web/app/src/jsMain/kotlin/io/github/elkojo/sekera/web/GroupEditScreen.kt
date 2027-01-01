@@ -11,12 +11,13 @@ import org.w3c.dom.HTMLInputElement
 import sekera.core.Change
 import sekera.core.Currency
 
-/** Name, currency and people of a group, or of a new one if [group] is null, which can start with a [table] from a file. The rules are in [GroupForm], which the Android app uses as well. */
-class GroupEditScreen(private val app: App, private val group: Group?, private val root: HTMLElement, private val table: NewGroup? = null) {
-    private val start = if (group != null) GroupForm.edit(group) else if (table != null) GroupForm.from(table) else GroupForm.new()
+/** Name, currency and people of a group, or of a new one if [group] is null, which can begin with the people and entries of [from]. The rules are in [GroupForm], which the Android app uses as well. */
+class GroupEditScreen(private val app: App, private val group: Group?, private val root: HTMLElement, private val from: NewGroup? = null) {
+    private val start = if (group != null) GroupForm.edit(group) else if (from != null) GroupForm.from(from) else GroupForm.new()
     private var form = start
+    private val imported get() = from?.entries.orEmpty()
     private val parent = if (group == null) "" else "/g/${group.id}"
-    private val currencyFixed = table != null || group != null && GroupForm.isCurrencyFixed(group)
+    private val currencyFixed = imported.isNotEmpty() || group != null && GroupForm.isCurrencyFixed(group)
     private lateinit var saveButton: HTMLButtonElement
 
     init {
@@ -35,9 +36,9 @@ class GroupEditScreen(private val app: App, private val group: Group?, private v
         saveButton.disabled = !form.valid
         root.add("main") {
             if (group == null && iosBrowser()) add("p", "note", t("web_ios_new"))
-            if (table != null) {
-                add("p", text = Texts.plural("import_found", table.entries.size))
-                if (table.unreadable.isNotEmpty()) add("p", "bad", t("import_unreadable", table.unreadable.take(20).joinToString()))
+            if (imported.isNotEmpty()) {
+                add("p", text = Texts.plural("import_found", imported.size))
+                if (from!!.unreadable.isNotEmpty()) add("p", "bad", t("import_unreadable", from.unreadable.take(20).joinToString()))
             }
             input(t("group_name"), form.name) { set { copy(name = it) } }.maxLength = GroupForm.MAX_NAME
             add("label", "field") {
@@ -46,7 +47,7 @@ class GroupEditScreen(private val app: App, private val group: Group?, private v
                 select(t("group_currency"), codes.map { it to "$it  ${currencyName(it)}" }, form.currency.code) { set { copy(currency = Currency.of(it)!!) } }
                     .disabled = currencyFixed
             }
-            if (currencyFixed && table == null) add("p", "soft small", t("currency_fixed"))
+            if (currencyFixed && imported.isEmpty()) add("p", "soft small", t("currency_fixed"))
             add("h2", text = t("members"))
             add("p", "soft small", t("weight_help"))
             form.members.forEach { person(it) }
@@ -78,7 +79,7 @@ class GroupEditScreen(private val app: App, private val group: Group?, private v
         if (!form.valid) return
         if (group == null) {
             val id = randomId()
-            app.change(id, form.changes(start, null) + table?.entries.orEmpty().map { Change.SetEntry(it) }, form.user) {
+            app.change(id, form.changes(start, null) + imported.map { Change.SetEntry(it) }, form.user) {
                 app.table = null
                 keepStorage()
                 app.unsaved = { false }

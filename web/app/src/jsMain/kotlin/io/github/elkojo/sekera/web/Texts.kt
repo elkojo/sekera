@@ -66,6 +66,19 @@ private val webTexts = mapOf(
     ),
     "web_not_saved" to listOf("This could not be saved. Reload the page and try again.", "Nepodařilo se to uložit. Načtěte stránku znovu a zkuste to ještě jednou.", "Nepodarilo sa to uložiť. Načítajte stránku znova a skúste to ešte raz."),
     "web_link_copied" to listOf("Invite link copied.", "Odkaz s pozvánkou zkopírován.", "Odkaz s pozvánkou skopírovaný."),
+    "web_copied" to listOf("Text copied. Paste it into a message.", "Text zkopírován. Vložte ho do zprávy.", "Text skopírovaný. Vložte ho do správy."),
+    "web_devices" to listOf("Phones and browsers in this group", "Telefony a prohlížeče v této skupině", "Telefóny a prehliadače v tejto skupine"),
+    "web_this_browser" to listOf("%1\$s (this browser)", "%1\$s (tento prohlížeč)", "%1\$s (tento prehliadač)"),
+    "web_no_camera" to listOf(
+        "The camera cannot be used. Allow it in the browser, or paste the invite link.",
+        "Fotoaparát nejde použít. Povolte ho v prohlížeči, nebo vložte odkaz s pozvánkou.",
+        "Fotoaparát sa nedá použiť. Povoľte ho v prehliadači, alebo vložte odkaz s pozvánkou.",
+    ),
+    "web_lost_access" to listOf(
+        "This browser no longer has access. You keep what you see here, but nothing new arrives. Ask a member for a new invite.",
+        "Tento prohlížeč už nemá přístup. Co tu vidíte, vám zůstane, ale nic nového nepřijde. Požádejte někoho ze skupiny o novou pozvánku.",
+        "Tento prehliadač už nemá prístup. Čo tu vidíte, vám zostane, ale nič nové nepríde. Požiadajte niekoho zo skupiny o novú pozvánku.",
+    ),
     "web_remove" to listOf("Remove from this browser", "Odebrat z tohoto prohlížeče", "Odobrať z tohto prehliadača"),
     "web_remove_question" to listOf(
         "Remove the group from this browser? The others keep it. You need the invite link to come back.",

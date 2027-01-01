@@ -27,6 +27,7 @@ import sekera.sync.Invite
 const val INVITE_PAGE = "https://sekera.app/"
 
 fun main() {
+    Settings.apply()
     // Before anything else: the secret should not stay in the address or the history of the browser.
     val invite = window.location.hash.takeIf { Invite.read(it) != null }
     if (invite != null) window.history.replaceState(null, "", "#/join")
@@ -99,13 +100,16 @@ class App(val groups: Groups, val scope: CoroutineScope, var invite: String?) {
     /** What was read from a table, until it is saved as a group. */
     var table: NewGroup? = null
 
+    /** The list shows archived groups as well. */
+    var showArchived = false
+
     /** Groups where the user already said "Later". */
     val later = mutableSetOf<String>()
 
     suspend fun run() {
         groups.load()
         groups.onLocalChange = { scope.launch { syncer.sync() } }
-        groups.onNews = { group, news -> announce(group, news) }
+        groups.onNews = { group, news -> if (group.id !in Settings.archived) announce(group, news) }
         window.onhashchange = { if (!stopped) addressChanged() }
         window.addEventListener("online", { network.value = Any() })
         window.addEventListener("offline", { network.value = null })
@@ -212,11 +216,17 @@ class App(val groups: Groups, val scope: CoroutineScope, var invite: String?) {
         root.textContent = ""
         when {
             path[0] == "join" -> { typing = true; root.joinScreen(this) }
+            path[0] == "settings" -> root.settingsScreen(this)
             path[0] == "backup" -> { typing = true; root.backupScreen(this) }
-            path[0] == "new" -> { typing = true; GroupEditScreen(this, null, root, table.takeIf { query == "import" }) }
+            path[0] == "new" -> { typing = true; GroupEditScreen(this, null, root, when {
+                query == "import" -> table
+                query.startsWith("like&") -> all[query.removePrefix("like&")]?.takeIf { it.currency != null }?.let(NewGroup::like)
+                else -> null
+            }) }
             path[0] == "g" && group != null -> when (path.getOrNull(2)) {
                 "history" -> root.historyScreen(this, group, path.getOrElse(3) { "" })
                 "deleted" -> root.deletedScreen(this, group)
+                "share" -> root.shareScreen(this, group)
                 "why" -> root.statementScreen(this, group, path.getOrElse(3) { "" })
                 "new", "entry" -> if (path[2] == "entry" && !group.has(path.getOrNull(3))) {
                     // Somebody deleted it in the meantime. The address must not bring the form back if it is restored.

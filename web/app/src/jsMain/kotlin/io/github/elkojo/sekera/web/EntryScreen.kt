@@ -27,6 +27,7 @@ class EntryScreen(private val app: App, private val group: Group, private val ro
     private val existing = group.state.entries[id] ?: group.state.incomplete[id]
     private val start = when {
         existing != null -> EntryForm.edit(group, existing)
+        query.startsWith("copy&") -> group.state.entries[query.removePrefix("copy&")]?.let { EntryForm.copyOf(group, it) } ?: EntryForm.new(group)
         query.isNotEmpty() -> query.split('&').let { EntryForm.repayment(group, Payment(it[0], it.getOrElse(1) { "" }, it.getOrElse(2) { "" }.toLongOrNull() ?: 0)) }
         else -> EntryForm.new(group)
     }
@@ -98,6 +99,7 @@ class EntryScreen(private val app: App, private val group: Group, private val ro
             }
             if (existing != null) {
                 button(t("history"), "wide") { app.leave { app.open("$parent/history/${existing.id}") } }
+                if (existing.id in group.state.entries) button(t("copy"), "wide") { app.leave { app.asMember(group) { app.replace("/g/${group.id}/new?copy&${existing.id}") } } }
                 button(t("delete"), "bad wide") { delete(existing) }
             }
         }
@@ -147,23 +149,18 @@ class EntryScreen(private val app: App, private val group: Group, private val ro
             if (charged.value != form.charged) charged.value = form.charged
         }
         add("p", "soft small", t("charged_help"))
-        add("label", "switch") {
-            val box = input(null, "", "checkbox") {}
-            box.checked = automaticRates
-            box.onchange = {
-                automaticRates = box.checked
-                stopRequest()
-                set { this }
-                fetchRate()
-            }
-            add("span", text = t("automatic_rates"))
+        switch(t("automatic_rates"), Settings.automaticRates) {
+            Settings.automaticRates = it
+            stopRequest()
+            set { this }
+            fetchRate()
         }
         val state = add("p", "small")
         state.setAttribute("aria-live", "polite")
         val update = {
             state.className = if (rateFailed) "small bad" else "small soft"
             state.textContent = when {
-                !automaticRates -> t("automatic_rates_help")
+                !Settings.automaticRates -> t("automatic_rates_help")
                 request != null -> t("rate_loading")
                 rateFailed -> t("rate_failed")
                 form.rateSource == Rates.SOURCE -> t("rate_from", form.rateDate?.let { displayDate(Date("${it}T12:00").getTime().toLong()) }.orEmpty())
@@ -182,7 +179,7 @@ class EntryScreen(private val app: App, private val group: Group, private val ro
 
     private fun fetchRate() {
         stopRequest()
-        if (!automaticRates || !form.isForeign) return
+        if (!Settings.automaticRates || !form.isForeign) return
         request = app.scope.launch {
             val found = try {
                 rates.get(form.currency, form.groupCurrency, form.day)

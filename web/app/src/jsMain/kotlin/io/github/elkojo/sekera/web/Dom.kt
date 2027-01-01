@@ -55,6 +55,13 @@ fun HTMLElement.select(name: String, options: List<Pair<String, String>>, chosen
     return select
 }
 
+fun HTMLElement.switch(text: String, on: Boolean, change: (Boolean) -> Unit) = add("label", "switch") {
+    val box = input(null, "", "checkbox") {}
+    box.checked = on
+    box.onchange = { change(box.checked) }
+    add("span", text = text)
+}
+
 /** The same colour as in the Android app. */
 fun HTMLElement.avatar(member: String, name: String) {
     val words = name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
