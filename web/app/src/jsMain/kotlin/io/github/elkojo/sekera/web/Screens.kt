@@ -1,8 +1,10 @@
 package io.github.elkojo.sekera.web
 
+import io.github.elkojo.sekera.EntryFilter
 import io.github.elkojo.sekera.EntryForm
 import io.github.elkojo.sekera.Group
 import io.github.elkojo.sekera.randomId
+import kotlinx.browser.document
 import kotlinx.browser.window
 import kotlinx.coroutines.await
 import kotlinx.coroutines.launch
@@ -141,6 +143,7 @@ fun App.whoAreYou(group: Group, no: String, then: () -> Unit) = whoAreYou(group,
 
 fun HTMLElement.groupScreen(app: App, group: Group, balances: Boolean) {
     top(app, group.name, "") {
+        if (group.currency != null) iconButton("\u270E", t("edit_group")) { app.open("/g/${group.id}/edit") }
         if (group.shared && !group.lostAccess) button(t("share_group"), "plain") { share(group) }
     }
     val currency = group.currency
@@ -198,15 +201,65 @@ private fun share(group: Group) = dialog(t("share_group")) { close ->
     }
 }
 
+private fun entriesOf(group: Group) = (group.state.entries + group.state.incomplete).values.sortedWith(compareByDescending<Entry> { it.time }.thenBy { it.id })
+
 private fun HTMLElement.entries(app: App, group: Group, currency: Currency) {
-    val entries = (group.state.entries + group.state.incomplete).values.sortedWith(compareByDescending<Entry> { it.time }.thenBy { it.id })
-    if (entries.isEmpty()) {
+    if (entriesOf(group).isEmpty()) {
         add("main") { add("p", text = t("no_entries")) }
         return
     }
-    add("div", "summary") {
-        if (group.me != null) add("strong", tone(group.balances[group.me] ?: 0), myBalance(group))
-        add("span", "soft", t("total_spent", display(group.state.totalSpent(), currency)) + " · " + Texts.plural("entry_count", entries.size))
+    val summary = add("div", "summary")
+    val search = add("main")
+    val list = add("div")
+    var latest = group
+
+    fun show() {
+        val entries = entriesOf(latest)
+        summary.textContent = ""
+        if (latest.me != null) summary.add("strong", tone(latest.balances[latest.me] ?: 0), myBalance(latest))
+        summary.add("span", "soft", t("total_spent", display(latest.state.totalSpent(), currency)) + " · " + Texts.plural("entry_count", entries.size))
+        val filter = app.filters[latest.id] ?: EntryFilter()
+        list.textContent = ""
+        list.months(app, latest, entries.filter { filter.matches(latest, it) }, currency)
+    }
+
+    val entries = entriesOf(group)
+    if (entries.size >= EntryFilter.SEARCH_FROM || app.filters[group.id]?.isActive == true) {
+        val field = search.filters(app, group, entries, ::show)
+        app.update = { new ->
+            latest = new
+            val searching = document.activeElement == field
+            if (searching) show()
+            searching
+        }
+    }
+    show()
+}
+
+/** Returns the search field. */
+private fun HTMLElement.filters(app: App, group: Group, entries: List<Entry>, show: () -> Unit): HTMLElement {
+    val filter = app.filters[group.id] ?: EntryFilter()
+    fun set(change: EntryFilter.() -> EntryFilter) {
+        app.filters[group.id] = (app.filters[group.id] ?: EntryFilter()).change()
+    }
+    val field = input(t("search"), filter.search, "search") { set { copy(search = it.take(200)) }; show() }
+    add("div", "choices filters") {
+        if (group.me != null) button(t("only_mine")) { set { copy(person = if (person == group.me) null else group.me) }; app.draw() }.setAttribute("aria-pressed", "${filter.person == group.me}")
+        // Shows what it is for until something is chosen.
+        fun menu(name: String, any: String, options: List<Pair<String, String>>, chosen: String?, choose: (String?) -> Unit) =
+            select(name, listOf("" to if (chosen == null) name else any) + options, chosen.orEmpty()) { choose(it.ifEmpty { null }); app.draw() }
+        val people = group.state.members.values.filter { it.id != group.me }.sortedBy { it.name.lowercase() }.map { it.id to it.name }
+        menu(t("person"), t("all"), people, filter.person.takeIf { it != group.me }) { set { copy(person = it) } }
+        val currencies = (entries.map { it.currency } + listOfNotNull(filter.currency)).distinct().sorted()
+        if (currencies.size > 1) menu(t("currency"), t("any_currency"), currencies.map { it to it }, filter.currency) { set { copy(currency = it) } }
+    }
+    return field
+}
+
+private fun HTMLElement.months(app: App, group: Group, entries: List<Entry>, currency: Currency) {
+    if (entries.isEmpty()) add("main") {
+        add("p", text = t("nothing_found"))
+        button(t("clear")) { app.filters.remove(group.id); app.draw() }
     }
     for ((_, month) in entries.groupBy { monthOf(it.time) }) {
         add("h2", "month") {
@@ -240,6 +293,7 @@ private fun HTMLElement.balances(app: App, group: Group, currency: Currency) {
         }
     }
     add("main") {
+        button(t("edit_group"), "plain") { app.open("/g/${group.id}/edit") }
         add("h2", text = t("payments"))
         val payments = suggestPayments(group.balances)
         if (payments.isEmpty()) add("p", text = t("settled"))

@@ -13,3 +13,6 @@ fun currentTime(): Long = Clock.System.now().toEpochMilliseconds()
 
 /** The day on the calendar of this device, such as "2026-12-31". */
 expect fun localDay(time: Long): String
+
+/** Letters and their accents as separate characters. */
+expect fun decomposed(text: String): String

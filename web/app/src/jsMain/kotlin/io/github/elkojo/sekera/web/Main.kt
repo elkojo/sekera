@@ -1,5 +1,6 @@
 package io.github.elkojo.sekera.web
 
+import io.github.elkojo.sekera.EntryFilter
 import io.github.elkojo.sekera.Group
 import io.github.elkojo.sekera.Groups
 import io.github.elkojo.sekera.News
@@ -81,6 +82,12 @@ class App(val groups: Groups, val scope: CoroutineScope, var invite: String?) {
     private var listening: Job? = null
     private var stopped = false
 
+    /** Which entries to show in each group. */
+    val filters = mutableMapOf<String, EntryFilter>()
+
+    /** Set by a screen that can show new data without taking the cursor out of its search field. */
+    var update: ((Group) -> Boolean)? = null
+
     /** A screen where somebody types is not drawn again when data arrives. */
     private var typing = false
     private var shown = ""
@@ -134,7 +141,9 @@ class App(val groups: Groups, val scope: CoroutineScope, var invite: String?) {
     }
 
     private fun refresh() {
-        if (!typing && !stopped) draw()
+        if (typing || stopped) return
+        val group = groups.all.value?.get(window.location.hash.removePrefix("#/g/").substringBefore('/'))
+        if (group == null || update?.invoke(group) != true) draw()
     }
 
     /** How many of our own screens the browser can go back to. Kept in the history, so that it is right after a reload. */
@@ -187,6 +196,7 @@ class App(val groups: Groups, val scope: CoroutineScope, var invite: String?) {
         val all = groups.all.value ?: return
         val place = window.scrollY
         unsaved = { false }
+        update = null
         shown = window.location.hash
         document.documentElement!!.setAttribute("lang", Texts.language)
         val (path, query) = shown.removePrefix("#/").split('?').let { it[0].split('/') to it.getOrElse(1) { "" } }
@@ -197,6 +207,7 @@ class App(val groups: Groups, val scope: CoroutineScope, var invite: String?) {
             path[0] == "join" -> { typing = true; root.joinScreen(this) }
             path[0] == "g" && group != null -> when (path.getOrNull(2)) {
                 "new", "entry" -> { typing = true; EntryScreen(this, group, root, path.getOrNull(3), query) }
+                "edit" if group.currency != null -> { typing = true; GroupEditScreen(this, group, root) }
                 else -> root.groupScreen(this, group, balances = path.getOrNull(2) == "balances")
             }
             else -> root.listScreen(this, all.values)

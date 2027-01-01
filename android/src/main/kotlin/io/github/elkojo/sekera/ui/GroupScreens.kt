@@ -71,7 +71,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.elkojo.sekera.EntryFilter
 import io.github.elkojo.sekera.Group
+import io.github.elkojo.sekera.GroupForm
+import io.github.elkojo.sekera.MemberForm
 import io.github.elkojo.sekera.NewGroup
 import io.github.elkojo.sekera.R
 import io.github.elkojo.sekera.randomId
@@ -85,11 +88,9 @@ import sekera.core.Kind
 import sekera.core.Member
 import sekera.core.Payment
 import sekera.core.effectOn
-import sekera.core.formatAmount
 import sekera.core.statement
 import sekera.core.suggestPayments
 import sekera.core.totalSpent
-import java.text.Normalizer
 import java.time.Instant
 import java.time.YearMonth
 import java.time.ZoneId
@@ -229,7 +230,7 @@ private fun WhoAreYou(group: Group, choose: (List<Change>, String) -> Unit) = Co
     if (!typing) return@Column
     Row(verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(
-            name, { name = it.take(MAX_NAME) }, Modifier.weight(1f), label = { Text(stringResource(R.string.member_name)) }, singleLine = true,
+            name, { name = it.take(GroupForm.MAX_NAME) }, Modifier.weight(1f), label = { Text(stringResource(R.string.member_name)) }, singleLine = true,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         )
         TextButton(
@@ -277,20 +278,6 @@ private fun Summary(group: Group, entries: Int) {
     HorizontalDivider()
 }
 
-/** With fewer entries a search field would only be in the way. */
-private const val SEARCH_FROM = 10
-
-/** Every word has to appear in the purpose, a name, the amount or the currency. */
-private fun matches(group: Group, entry: Entry, search: String): Boolean {
-    if (search.isBlank()) return true
-    val amount = formatAmount(entry.amount, Currency.of(entry.currency)!!)
-    val text = (listOf(entry.note, amount, amount.replace('.', ','), entry.currency) + (entry.paidBy + entry.splitBetween).map { group.nameOf(it.member) }).joinToString("\n")
-    return search.trim().split(Regex("\\s+")).all { plain(text).contains(plain(it)) }
-}
-
-/** So that "obed" finds "Oběd". */
-private fun plain(text: String) = Normalizer.normalize(text, Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase()
-
 @Composable
 private fun Entries(group: Group, open: (String) -> Unit) {
     val entries = remember(group) { (group.state.entries + group.state.incomplete).values.sortedWith(compareByDescending<Entry> { it.time }.thenBy { it.id }) }
@@ -299,14 +286,12 @@ private fun Entries(group: Group, open: (String) -> Unit) {
     var person by rememberSaveable { mutableStateOf<String?>(null) }
     var currency by rememberSaveable { mutableStateOf<String?>(null) }
     val found = remember(entries, search, person, currency) {
-        entries.filter { entry ->
-            matches(group, entry, search) && (currency == null || entry.currency == currency) &&
-                (person == null || (entry.paidBy + entry.splitBetween).any { it.member == person })
-        }
+        val filter = EntryFilter(search, person, currency)
+        entries.filter { filter.matches(group, it) }
     }
     LazyColumn(contentPadding = PaddingValues(bottom = 96.dp)) {
         item(key = "header") { Summary(group, entries.size) }
-        if (entries.size >= SEARCH_FROM || search.isNotEmpty() || person != null || currency != null) item(key = "search") {
+        if (entries.size >= EntryFilter.SEARCH_FROM || search.isNotEmpty() || person != null || currency != null) item(key = "search") {
             OutlinedTextField(
                 search, { search = it }, Modifier.fillMaxWidth().padding(16.dp, 8.dp), singleLine = true, label = { Text(stringResource(R.string.search)) },
                 trailingIcon = if (search.isEmpty()) null else ({ IconButton({ search = "" }) { Icon(Icons.Default.Clear, stringResource(R.string.clear)) } }),
@@ -483,82 +468,59 @@ private fun Balances(group: Group, markPaid: (Payment) -> Unit, markAllPaid: () 
     }
 }
 
-private const val MAX_NAME = 100
-
-private data class MemberDraft(val id: String, val name: String = "", val weight: String = "1", val active: Boolean = true)
-
 /** Keeps what was typed when the phone is rotated. */
-private class GroupDraft(group: Group?, val start: NewGroup?) : ViewModel() {
-    var name by mutableStateOf(group?.state?.name.orEmpty())
-    var currency by mutableStateOf(group?.currency ?: start?.currency ?: Currency.of("EUR")!!)
-    var members by mutableStateOf(
-        (group?.state?.members?.values ?: start?.members)?.sortedBy { it.name.lowercase() }?.map { MemberDraft(it.id, it.name, "${it.weight}", it.active) }
-            ?: List(2) { MemberDraft(randomId()) },
-    )
-    var me by mutableStateOf(if (group != null) group.me else if (start != null) start.me else members.first().id)
-
-    private fun content() = listOf(name, currency, members, me)
-    private val original = content()
-    val changed get() = content() != original
+private class GroupDraft(group: Group?, val from: NewGroup?) : ViewModel() {
+    val start = when {
+        group != null -> GroupForm.edit(group)
+        from != null -> GroupForm("", from.currency, from.members.map(::MemberForm), from.me)
+        else -> List(2) { MemberForm(randomId()) }.let { GroupForm("", Currency.of("EUR")!!, it, it.first().id) }
+    }
+    var form by mutableStateOf(start)
 }
 
 @Composable
 fun GroupEditScreen(group: Group?, back: () -> Unit, save: (List<Change>, me: String?) -> Unit, remove: (() -> Unit)? = null, start: NewGroup? = null) {
     val draft = viewModel { GroupDraft(group, start) }
-    val leaving = askBeforeLeaving(draft.changed, back)
-    val imported = draft.start?.entries.orEmpty()
+    val form = draft.form
+    val leaving = askBeforeLeaving(form != draft.start, back)
+    val imported = draft.from?.entries.orEmpty()
     var asking by remember { mutableStateOf(false) }
     val known = group?.state?.members.orEmpty()
-    // Empty lines are ignored for new members, but an existing member needs a name.
-    val used = draft.members.filter { m -> m.name.isNotBlank() || m.id in known || imported.isNotEmpty() && draft.start!!.members.any { it.id == m.id } }
-    val members = used.mapNotNull { m ->
-        m.weight.trim().toLongOrNull()?.takeIf { it in 1..1000 && m.name.isNotBlank() }?.let { Member(m.id, m.name.trim(), it, m.active) }
-    }
-    val valid = draft.name.isNotBlank() && members.isNotEmpty() && members.size == used.size
-    val currencyFixed = group?.state?.history?.isNotEmpty() == true || imported.isNotEmpty()
+    val currencyFixed = group?.let(GroupForm::isCurrencyFixed) == true || imported.isNotEmpty()
 
-    fun update(id: String, change: MemberDraft.() -> MemberDraft) {
-        draft.members = draft.members.map { if (it.id == id) it.change() else it }
+    fun update(id: String, change: MemberForm.() -> MemberForm) {
+        draft.form = draft.form.with(id, change)
     }
 
     Screen(
         stringResource(if (group == null) R.string.new_group else R.string.edit_group), { leaving(back) },
         actions = {
             TextButton(
-                {
-                    val changes = buildList {
-                        if (group == null || draft.name.trim() != group.state.name || draft.currency != group.currency) {
-                            add(Change.SetGroup(draft.name.trim(), draft.currency.code))
-                        }
-                        members.filter { known[it.id] != it }.forEach { add(Change.SetMember(it)) }
-                        imported.forEach { add(Change.SetEntry(it)) }
-                    }
-                    save(changes, draft.me?.takeIf { me -> members.any { it.id == me } })
-                },
-                enabled = valid,
+                { save(form.changes(draft.start, group) + imported.map { Change.SetEntry(it) }, form.user) },
+                enabled = form.valid,
             ) { Text(stringResource(R.string.save)) }
         },
     ) { padding ->
         Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(16.dp)) {
             if (imported.isNotEmpty()) {
                 Text(pluralStringResource(R.plurals.import_found, imported.size, imported.size))
-                val bad = draft.start!!.unreadable
+                val bad = draft.from!!.unreadable
                 if (bad.isNotEmpty()) Text(stringResource(R.string.import_unreadable, bad.take(20).joinToString()), color = MaterialTheme.colorScheme.error)
             }
             val words = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
-            OutlinedTextField(draft.name, { draft.name = it.take(MAX_NAME) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.group_name)) }, singleLine = true, keyboardOptions = words)
+            OutlinedTextField(form.name, { draft.form = draft.form.copy(name = it.take(GroupForm.MAX_NAME)) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.group_name)) }, singleLine = true, keyboardOptions = words)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.group_currency))
-                CurrencyButton(draft.currency, emptyList(), enabled = !currencyFixed) { draft.currency = it }
+                CurrencyButton(form.currency, emptyList(), enabled = !currencyFixed) { draft.form = draft.form.copy(currency = it) }
             }
             if (currencyFixed && imported.isEmpty()) Text(stringResource(R.string.currency_fixed), style = MaterialTheme.typography.bodySmall)
             Heading(stringResource(R.string.members))
             Text(stringResource(R.string.weight_help), style = MaterialTheme.typography.bodySmall)
-            for (member in draft.members) {
+            for (member in form.members) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val description = stringResource(R.string.this_is_me, member.name)
-                    RadioButton(draft.me == member.id, { draft.me = member.id }, Modifier.semantics { contentDescription = description })
-                    OutlinedTextField(member.name, { update(member.id) { copy(name = it.take(MAX_NAME)) } }, Modifier.weight(1f), label = { Text(stringResource(R.string.member_name)) }, singleLine = true, keyboardOptions = words)
+                    RadioButton(form.me == member.id, { draft.form = draft.form.copy(me = member.id) }, Modifier.semantics { contentDescription = description })
+                    OutlinedTextField(member.name, { update(member.id) { copy(name = it.take(GroupForm.MAX_NAME)) } }, Modifier.weight(1f), label = { Text(stringResource(R.string.member_name)) }, singleLine = true, keyboardOptions = words)
                     OutlinedTextField(
                         member.weight, { update(member.id) { copy(weight = it) } }, Modifier.padding(start = 8.dp).width(80.dp),
                         label = { Text(stringResource(R.string.weight)) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -571,7 +533,7 @@ fun GroupEditScreen(group: Group?, back: () -> Unit, save: (List<Change>, me: St
                     }
                 }
             }
-            TextButton({ draft.members += MemberDraft(randomId()) }) { Text(stringResource(R.string.add_member)) }
+            TextButton({ draft.form = draft.form.withNewMember() }) { Text(stringResource(R.string.add_member)) }
             if (remove != null) TextButton({ asking = true }) { Text(stringResource(R.string.remove_group), color = MaterialTheme.colorScheme.error) }
         }
     }

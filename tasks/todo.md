@@ -187,7 +187,9 @@ Result of 2027-01-01, in a separate copy, with an invented group: `sync` runs in
 - [x] `pages.yml` tests, builds and publishes `:web:site`
 - [ ] Try it on a real iPhone and on Android browsers
 - [x] README and install guide: mention the web app
-- [ ] Next version: edit a group, search entries (see `docs/Feature_Ideas_R06.md`)
+- [x] Edit a group, search and filter entries
+- [ ] Next: create a group (see `docs/Feature_Ideas_R07.md`)
+- [ ] Android release with the fix: saving "Edit group" no longer undoes what others changed while the form was open
 
 Checked: 19 phone tests, unit tests, lint and the shrunk Android build. Two Chrome profiles over the real relays: an entry arrived in 0.3 s, and one made offline arrived later. The main steps also in Firefox and WebKit, the engine of Safari.
 Not checked: real phones. The shrunk Android build was only built, not opened.
