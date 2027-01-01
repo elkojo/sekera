@@ -2,7 +2,7 @@
 
 A free and open source app for splitting group expenses. It has sharing and notifications, and nobody has to run a server. In Czech, "mít sekeru" (to have an axe) means to owe money.
 
-Revision R26, 2027-01-01. This file must keep the name `CLAUDE.md` so that Claude Code loads it. All other project documents use `_R00`, `_R01`, and so on.
+Revision R27, 2027-01-01. This file must keep the name `CLAUDE.md` so that Claude Code loads it. All other project documents use `_R00`, `_R01`, and so on.
 
 **Status:** Phases 1 to 3 are done: groups can be shared between phones. The owner tried sharing, notifications on GrapheneOS, and update files through Signal and WhatsApp on real phones, and all of it works (reported 2027-01-01). The relay test of Phase 0 runs until 2027-01-14, see `docs/Relay_Test_R00.md`. Early test versions are published on Zapstore, so that the owner can install them easily. CSV import and export exist since 0.4.0, automatic backup and Slovak since 0.5.0. The first version of the web app is published since 2027-01-01. The owner tried it together with the Android app on real devices on 2027-01-01, and it works. It was not tried on a real iPhone yet. The web app has all functions of the Android app except notifications while it is closed and automatic backup. Next: the iPhone and push test, and the rest of Phase 4.
 
@@ -150,7 +150,7 @@ Rejected alternatives:
 
 ### Sharing
 
-- **Invite link:** `https://sekera.app/#<data>`, holding the group secret, relays and group name. The part after `#` is not sent to the web host. The same data goes in the QR code. The page is `web/invite/index.html`. GitHub Actions publishes it, together with the web app in `app/`, after every change on `main` that concerns them. So a push to `main` goes live. The domain belongs to the owner (Namecheap) and points to GitHub Pages since 2027-01-01. GitHub forwards the old address `elkojo.github.io/sekera/`, which is in older invites and in Android up to 0.6.0. Never move the web app to another address without need: browsers keep the data separately for each one. The page opens the app through `sekera://join#<data>`.
+- **Invite link:** `https://sekera.app/#<data>`, holding the group secret, relays and group name. The part after `#` is not sent to the web host. The same data goes in the QR code. The page is `web/invite/index.html`. Without an invite in the address, the same page introduces Sekera (see "Home page"). GitHub Actions publishes it, together with the web app in `app/`, after every change on `main` that concerns them. So a push to `main` goes live. The domain belongs to the owner (Namecheap) and points to GitHub Pages since 2027-01-01. GitHub forwards the old address `elkojo.github.io/sekera/`, which is in older invites and in Android up to 0.6.0. Never move the web app to another address without need: browsers keep the data separately for each one. The page opens the app through `sekera://join#<data>`.
 - Anyone with the link can read and change the group. The app must say so when sharing it.
 - **Update file:** an encrypted file with the same signed events that go to relays. It is sent with `ACTION_SEND` and opened from Signal, WhatsApp, email or a file manager. Importing it twice must have no effect. This also works as sync when no relay is reachable.
 
@@ -183,6 +183,17 @@ Rejected alternatives:
 - **Idea to test:** the iPhone shares its push address and its own VAPID key inside the encrypted group. A friend's Android phone then sends the push directly to Apple. Browsers may not be able to send it, so iPhone to iPhone may not work.
 - **Trap:** a Home Screen app has separate storage from Safari. If the user joins in Safari and then installs, the group is gone. Guide them to install first and join second.
 - iOS can still delete stored data, so the app must recover from relays and the invite link.
+
+### Home page
+
+Decided by the owner on 2027-01-01.
+
+- `sekera.app` has two faces at one address: with an invite after the `#` it shows only the invite, otherwise the introduction. The address of invites must never change.
+- Three cards: in the browser, as an app from the browser (PWA), Android app (Zapstore or APK). The best one for the device comes first and is marked. On iPhones that is the Home Screen, because of the separate storage.
+- One drawn picture instead of screenshots, one page with questions that unfold. Search engines may list it. No note about a test version: nothing is collected, and everybody takes care of their own data. The questions say so.
+- English texts are in `index.html`, Czech and Slovak in `home.js`. The language is shared with the web app. `icon.svg` is a copy of `metadata/icon.svg`.
+- GitHub is asked for the newest APK only when somebody taps the download.
+- In the web app the icon and name lead to the home page, but not when it is installed, because a second window would open. The settings have the link everywhere.
 
 ### Import
 
@@ -234,7 +245,7 @@ shared/    What Android and the web app have in common: groups, syncing, news, t
 sync/      Encryption, relays, repair, invite links, update files.
 android/   Interface, database, WorkManager, notifications, share sheet, Amber.
 web/       `web/app` is the web app (Phase 5).
-           `web/invite` is the page behind invite links.
+           `web/invite` is the home page, and the page behind invite links.
 tools/     Helper scripts, such as the relay test.
 ```
 

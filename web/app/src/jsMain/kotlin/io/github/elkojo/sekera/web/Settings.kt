@@ -76,5 +76,6 @@ fun HTMLElement.settingsScreen(app: App) {
         add("h2", text = t("data"))
         button(t("backup"), "wide") { app.open("/backup") }
         button(t("import_csv"), "wide") { chooseTable(app) }
+        add("p") { add("a", text = t("web_about")) { setAttribute("href", HOME_PAGE); if (installed()) setAttribute("target", "_blank") } }
     }
 }

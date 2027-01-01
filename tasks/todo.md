@@ -196,6 +196,8 @@ Result of 2027-01-01, in a separate copy, with an invented group: `sync` runs in
 - [x] Fetched exchange rates, CSV export and import. The rules for rates and for reading tables moved from `android` to `shared`.
 - [x] Settings, scan a QR code, mute, archive, relays, remove access, copy, same people, reminders. Menus as in the Android app.
 - [x] Message about a new version, and notifications while it is open
+- [x] Tried by the owner on real devices on 2027-01-01: a notification in Brave on a computer, and scanning an invite with the web app
+- [x] Home page with an introduction, three ways to use Sekera, questions, in three languages. The title of the web app leads there.
 - [ ] Next: iPhone and push test (see `docs/Feature_Ideas_R14.md`)
 - [x] Android 0.6.1: invites use sekera.app, and saving "Edit group" no longer undoes what others changed while the form was open
 

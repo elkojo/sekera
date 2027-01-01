@@ -2,68 +2,169 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<meta name="robots" content="noindex">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
-<title>Sekera invite</title>
-<style>
-  body { font: 18px/1.5 system-ui, sans-serif; max-width: 34rem; margin: 0 auto; padding: 2rem 1.25rem; background: #fafbf8; color: #14261c; }
-  h1 { font-size: 1.6rem; }
-  a.button { display: block; margin: 1.5rem 0; padding: .9rem; border-radius: 2rem; background: #1f4d3a; color: #fff; text-align: center; text-decoration: none; }
-  a.web { background: none; color: inherit; border: 2px solid currentColor; }
-  a.app[hidden] + a.web { background: #1f4d3a; color: #fff; border: 0; }
-  [hidden] { display: none !important; }
-  @media (prefers-color-scheme: dark) { body { background: #111512; color: #dce8df; } a { color: #9fd5b7; } a.button.app, a.app[hidden] + a.web { background: #9fd5b7; color: #06281a; } }
-</style>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Split the costs of a trip, a flat or a party with friends. Free and open source, without an account, without ads. In the browser or as an app.">
+<meta name="theme-color" content="#1f4d3a">
+<meta property="og:title" content="Sekera: split shared expenses">
+<meta property="og:description" content="Who owes whom? Free and open source, no account needed.">
+<meta property="og:image" content="https://sekera.app/app/icon-512.png">
+<title>Sekera: split shared expenses</title>
+<link rel="canonical" href="https://sekera.app/">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="home.css">
+<script src="home.js"></script>
 </head>
 <body>
-<!-- The invite is after the # in the address. Browsers never send that part to a server, and this page does not either. -->
-<main lang="en" id="en">
-  <h1>You are invited to a group in Sekera</h1>
-  <p>Sekera is a free, open source app for shared expenses. No account needed.</p>
-  <a class="button app" hidden>Open in Sekera</a>
-  <a class="button web" hidden>Continue in the browser</a>
-  <p class="web" hidden>Nothing to install. Works on phones and computers.</p>
-  <p class="install">No Android app yet? <a href="https://github.com/elkojo/sekera/releases">Install it</a> first, then come back to this page and tap the button.</p>
-  <p>Keep this link to yourself: whoever has it can read and change the group.</p>
+<!--
+  One page for two purposes: with an invite after the # in the address it shows only the invite, otherwise it introduces Sekera.
+  Browsers never send the part after the # to a server, and this page does not either.
+  The English texts are here, Czech and Slovak are in home.js under the names in data-t. Change all three together.
+-->
+<header>
+  <a class="brand" href="./"><img src="icon.svg" alt="" width="40" height="40"><span>Sekera</span></a>
+  <nav id="languages"><button type="button" lang="en" aria-label="English">EN</button><button type="button" lang="cs" aria-label="Čeština">CS</button><button type="button" lang="sk" aria-label="Slovenčina">SK</button></nav>
+</header>
+
+<main class="invite">
+  <h1 data-t="invite_title">You are invited to a group in Sekera</h1>
+  <p data-t="invite_what">Sekera is a free, open source app for shared expenses. No account needed.</p>
+  <a class="button" id="invite-app" data-t="invite_app">Open in Sekera</a>
+  <a class="button second" id="invite-web" data-t="invite_web">Continue in the browser</a>
+  <p data-t="invite_browser">Nothing to install. Works on phones and computers.</p>
+  <p class="on-iphone" data-t="invite_iphone">Would you like Sekera on your Home Screen? Then copy this link, install Sekera first and paste the link there. The app on the Home Screen does not see groups that you joined in Safari.</p>
+  <p class="on-android" data-t="invite_install">No Android app yet? Install it first, then come back to this page and tap the button.</p>
+  <p><a href="./" target="_blank" data-t="invite_more">What is Sekera, and how do I install it?</a></p>
+  <p data-t="invite_secret">Keep this link to yourself: whoever has it can read and change the group.</p>
 </main>
-<main lang="cs" id="cs" hidden>
-  <h1>Máte pozvánku do skupiny v Sekeře</h1>
-  <p>Sekera je svobodná aplikace na společné výdaje. Bez účtu a zdarma.</p>
-  <a class="button app" hidden>Otevřít v Sekeře</a>
-  <a class="button web" hidden>Pokračovat v prohlížeči</a>
-  <p class="web" hidden>Nic se neinstaluje. Funguje na telefonu i na počítači.</p>
-  <p class="install">Chcete aplikaci pro Android? Nejdřív si ji <a href="https://github.com/elkojo/sekera/releases">nainstalujte</a>, pak se vraťte sem a klepněte na tlačítko.</p>
-  <p>Odkaz nikomu nepřeposílejte: kdo ho má, může skupinu číst i měnit.</p>
+
+<main class="home">
+  <section class="hero">
+    <div class="wide">
+      <div class="promise">
+        <h1 data-t="title">Who owes whom?</h1>
+        <p class="lead" data-t="lead">Split the costs of a trip, a flat or a party with friends. Everybody adds what they paid, Sekera works out the rest.</p>
+        <p class="facts" data-t="facts">Free and open source. No account, no ads.</p>
+        <a class="button light" href="#use" data-t="start">Start using Sekera</a>
+      </div>
+      <div class="bill" role="img" aria-labelledby="bill-text">
+        <span id="bill-text" class="hidden-text" data-t="bill_text">Example: Jana paid 90 euros for the hut, Petr 45 for food, Eva 15 for fuel. So Eva pays Jana 35 euros and Petr pays Jana 5 euros.</span>
+        <div class="paper top" aria-hidden="true">
+          <p class="head"><b data-t="bill_trip">Weekend in the hills</b><span>150 EUR</span></p>
+          <p><i class="a1">J</i><span><b data-t="bill_hut">Hut</b><small data-t="bill_jana">Jana paid</small></span><span>90 EUR</span></p>
+          <p><i class="a2">P</i><span><b data-t="bill_food">Food</b><small data-t="bill_petr">Petr paid</small></span><span>45 EUR</span></p>
+          <p><i class="a3">E</i><span><b data-t="bill_fuel">Fuel</b><small data-t="bill_eva">Eva paid</small></span><span>15 EUR</span></p>
+        </div>
+        <div class="cut" aria-hidden="true"><svg viewBox="32 20 32 92"><path fill="#E0A96D" d="M50.5,30h7v76a3.5,3.5 0,0 1,-7 0z"/><path fill="#E3EAE6" stroke="#7d8f85" stroke-width=".7" d="M49,33h10v16h-10c-6,0 -11,3 -15,9c-3,-10 -3,-24 0,-34c4,6 9,9 15,9z"/></svg></div>
+        <div class="paper bottom" aria-hidden="true">
+          <p class="head"><b data-t="bill_result">Who pays whom</b></p>
+          <p><i class="a3">E</i><span><b>Eva → Jana</b></span><strong>35 EUR</strong></p>
+          <p><i class="a2">P</i><span><b>Petr → Jana</b></span><strong>5 EUR</strong></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <p class="back wide" id="known" hidden><span data-t="known">You have already opened Sekera in this browser.</span> <a class="button" href="app/" data-t="known_open">Open Sekera</a></p>
+
+  <section class="wide" id="use">
+    <h2 data-t="use">Three ways to use Sekera</h2>
+    <p data-t="use_mix">They all work together: some of your group can use the browser, others the app.</p>
+    <div class="cards">
+      <article id="browser">
+        <p class="best" data-t="best">Best for this device</p>
+        <h3 data-t="browser">In the browser</h3>
+        <p data-t="browser_what">Nothing to install. Create a group at once, on a computer or a phone.</p>
+        <a class="button" href="app/" data-t="browser_open">Open in the browser</a>
+        <p class="more"><a href="app/#/join" data-t="browser_join">I have an invite</a></p>
+      </article>
+      <article id="installed">
+        <p class="best" data-t="best">Best for this device</p>
+        <h3 data-t="pwa">As an app from the browser</h3>
+        <p data-t="pwa_what">The same web app with its own icon and window. For iPhone, Android and computers, without an app store.</p>
+        <ol class="on-iphone">
+          <li data-t="pwa_ios_1">Open Sekera in Safari with the button below.</li>
+          <li data-t="pwa_ios_2">Tap Share, then "Add to Home Screen".</li>
+          <li data-t="pwa_ios_3">Open it from there, and only then create or join a group. It does not see groups from Safari.</li>
+        </ol>
+        <ol class="on-android">
+          <li data-t="pwa_open">Open Sekera with the button below.</li>
+          <li data-t="pwa_android">In the menu of the browser, choose "Install" or "Add to Home screen".</li>
+        </ol>
+        <ol class="on-computer">
+          <li data-t="pwa_open">Open Sekera with the button below.</li>
+          <li data-t="pwa_computer">In Chrome, Edge or Brave, click the install symbol in the address bar. In Safari on a Mac, choose File, "Add to Dock". Some browsers do not offer it.</li>
+        </ol>
+        <a class="button" href="app/" data-t="pwa_button">Open and install</a>
+      </article>
+      <article id="android">
+        <p class="best" data-t="best">Best for this device</p>
+        <h3 data-t="android">Android app</h3>
+        <p data-t="android_what">Also notifies you while it is closed, and can make backups by itself. For Android 8 or newer, also without Google services.</p>
+        <a class="button" href="https://zapstore.dev/apps/io.github.elkojo.sekera" data-t="android_zapstore">Get it on Zapstore</a>
+        <a class="button second" id="apk" href="https://github.com/elkojo/sekera/releases/latest" data-t="android_apk">Download the APK</a>
+        <p class="more"><a href="#apk-steps" data-t="android_how">How do I install an APK?</a></p>
+      </article>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 data-t="how">How it works</h2>
+    <ol class="steps">
+      <li><h3 data-t="how_1">Create a group</h3><p data-t="how_1_text">Give it a name and add the people. They do not need Sekera for that.</p></li>
+      <li><h3 data-t="how_2">Invite the others</h3><p data-t="how_2_text">Show a QR code or send a link. Everybody can then add what they paid, even offline and in other currencies.</p></li>
+      <li><h3 data-t="how_3">Settle up</h3><p data-t="how_3_text">Sekera suggests few payments that settle everything. You pay as you like and mark it as paid.</p></li>
+    </ol>
+  </section>
+
+  <section class="wide questions">
+    <h2 data-t="questions">Questions</h2>
+    <details><summary data-t="q_data">Where is my data, and who can read it?</summary>
+      <p data-t="a_data_1">On the devices of your group, and nowhere else in readable form. Changes travel end-to-end encrypted through public relays, which are only a mailbox. There is no Sekera server, and we collect nothing.</p>
+      <p data-t="a_data_2">The relays see your IP address, when you send something and how much, but not what. GitHub delivers this page and the web app, and sees your IP address too.</p></details>
+    <details><summary data-t="q_care">What do I have to take care of?</summary>
+      <p data-t="a_care">Your data. Nobody else has a copy that could be restored for you. Save a backup now and then (Settings, Backup) and keep the invite link: it brings a shared group back. A browser can delete its data, and a group that you never shared is then gone. Anyone with the invite link can read and change the group. Like most free software, Sekera comes without a warranty.</p></details>
+    <details><summary data-t="q_cost">What does it cost?</summary>
+      <p data-t="a_cost">Nothing. Sekera is free software under the GPL-3.0 licence, without ads, and there is no paid version.</p></details>
+    <details><summary data-t="q_which">Which way should I choose?</summary>
+      <p data-t="a_which">On Android the app, if you want notifications while it is closed or automatic backups. Otherwise the web app can do almost the same. You can change later: open the invite on the new device, or restore a backup there.</p></details>
+    <details><summary data-t="q_iphone">How do I get Sekera on my iPhone or iPad?</summary>
+      <ol>
+        <li data-t="iphone_1">Open sekera.app/app in Safari.</li>
+        <li data-t="pwa_ios_2">Tap Share, then "Add to Home Screen".</li>
+        <li data-t="pwa_ios_3">Open it from there, and only then create or join a group. It does not see groups from Safari.</li>
+        <li data-t="iphone_4">To join, tap Join and scan the QR code or paste the invite link.</li>
+      </ol></details>
+    <details id="apk-steps"><summary data-t="q_apk">How do I install the APK on Android?</summary>
+      <ol>
+        <li data-t="apk_1">On your phone, tap "Download the APK" above. If the browser warns about this kind of file, download it anyway.</li>
+        <li data-t="apk_2">Open the downloaded file. The first time, Android says that your browser may not install apps. Tap Settings, allow it, and go back.</li>
+        <li data-t="apk_3">Tap Install. If Google Play Protect warns about an unknown app, look for the details and choose to install anyway.</li>
+        <li data-t="apk_4">Open Sekera. You can now take the permission away from your browser again.</li>
+      </ol>
+      <p data-t="apk_updates">For updates, open Settings, App updates in Sekera. With Zapstore, updates come from there. Install Sekera only from this page, from GitHub or from Zapstore.</p></details>
+    <details><summary data-t="q_block">What if Android blocks the installation?</summary>
+      <p data-t="block_why">Google plans to block apps of developers who are not registered with Google, worldwide during 2027. The developer of Sekera is not registered. You can still install it after a one-time setup:</p>
+      <ol>
+        <li data-t="block_1">Turn on the developer options of your phone.</li>
+        <li data-t="block_2">Allow apps from unverified developers there. If somebody on the phone is telling you to do this, stop: it is a common fraud.</li>
+        <li data-t="block_3">Restart the phone and unlock it.</li>
+        <li data-t="block_4">Wait one day, then confirm with your fingerprint, face or PIN.</li>
+        <li data-t="block_5">Choose "indefinitely" rather than 7 days. Otherwise updates will fail later.</li>
+      </ol>
+      <p data-t="block_or">Names in the menus can differ. Or use Sekera in the browser, where nothing is blocked.</p></details>
+    <details><summary data-t="q_money">Can Sekera send money?</summary>
+      <p data-t="a_money">No. It only keeps track of who owes whom. You pay in cash or through your bank, and mark it as paid.</p></details>
+    <details><summary data-t="q_name">Why is it called Sekera?</summary>
+      <p data-t="a_name">Sekera is Czech for axe. In Czech, "to have an axe with somebody" means to owe them money.</p></details>
+  </section>
 </main>
-<main lang="sk" id="sk" hidden>
-  <h1>Máte pozvánku do skupiny v Sekere</h1>
-  <p>Sekera je slobodná aplikácia na spoločné výdavky. Bez účtu a zadarmo.</p>
-  <a class="button app" hidden>Otvoriť v Sekere</a>
-  <a class="button web" hidden>Pokračovať v prehliadači</a>
-  <p class="web" hidden>Nič sa neinštaluje. Funguje na telefóne aj na počítači.</p>
-  <p class="install">Chcete aplikáciu pre Android? Najprv si ju <a href="https://github.com/elkojo/sekera/releases">nainštalujte</a>, potom sa vráťte sem a ťuknite na tlačidlo.</p>
-  <p>Odkaz nikomu nepreposielajte: kto ho má, môže skupinu čítať aj meniť.</p>
-</main>
-<script>
-  const language = navigator.language.slice(0, 2);
-  if (language === "cs" || language === "sk") {
-    document.documentElement.lang = language;
-    document.getElementById("en").hidden = true;
-    document.getElementById(language).hidden = false;
-  }
-  if (/^#[A-Za-z0-9_-]{40,8000}$/.test(location.hash)) {
-    const android = /Android/.test(navigator.userAgent);
-    for (const element of document.querySelectorAll(".web")) element.hidden = false;
-    for (const link of document.querySelectorAll("a.web")) link.href = "app/" + location.hash;
-    for (const link of document.querySelectorAll("a.app")) {
-      link.href = "sekera://join" + location.hash;
-      link.hidden = !android;
-    }
-    // The other app exists only for Android.
-    for (const element of document.querySelectorAll(".install")) element.hidden = !android;
-  }
-</script>
+
+<footer class="home"><div class="wide">
+  <a href="https://github.com/elkojo/sekera" data-t="source">Source code</a>
+  <a href="https://github.com/elkojo/sekera/issues" data-t="problem">Report a problem</a>
+  <a href="https://github.com/elkojo/sekera/blob/main/LICENSE">GPL-3.0</a>
+</div></footer>
 </body>
 </html>

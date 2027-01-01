@@ -36,6 +36,12 @@ private fun myBalance(group: Group): String {
     return if (balance > IGNORED_LEFTOVER) t("you_get", display(balance, currency)) else if (balance < -IGNORED_LEFTOVER) t("you_owe", display(-balance, currency)) else t("settled")
 }
 
+/** Introduces Sekera and explains how to install it. It is in `web/invite`. */
+const val HOME_PAGE = "../"
+
+/** True if Sekera runs in its own window and not in a tab. */
+fun installed(): Boolean = window.matchMedia("(display-mode: standalone)").matches || window.navigator.asDynamic().standalone == true
+
 fun HTMLElement.top(app: App, title: String, parent: String?, tagline: String? = null, actions: HTMLElement.() -> Unit = {}) = add("header") {
     if (parent != null) iconButton("←", t("back")) { app.back(parent) }
     add("h1", text = title) { if (tagline != null) add("small", text = tagline) }
@@ -43,7 +49,18 @@ fun HTMLElement.top(app: App, title: String, parent: String?, tagline: String? =
 }
 
 fun HTMLElement.listScreen(app: App, groups: Collection<Group>) {
-    top(app, "Sekera", null, t("tagline")) { button(t("join_group"), "tint") { app.open("/join") }; iconButton("", t("settings")) { app.open("/settings") }.icon(GEAR) }
+    add("header") {
+        add("h1") {
+            // In the installed app the home page would open in a second window, so there only the settings lead to it.
+            add(if (installed()) "span" else "a", "brand") {
+                if (!installed()) setAttribute("href", HOME_PAGE)
+                add("img") { setAttribute("src", "icon-192.png"); setAttribute("alt", "") }
+                add("span", text = "Sekera") { add("small", text = t("tagline")) }
+            }
+        }
+        button(t("join_group"), "tint") { app.open("/join") }
+        iconButton("", t("settings")) { app.open("/settings") }.icon(GEAR)
+    }
     if (groups.isEmpty()) add("main") { add("p", text = t("web_no_groups")) }
     button("+  " + t("new_group"), "add") { app.open("/new") }
     fun row(group: Group) = add("button", "row") {

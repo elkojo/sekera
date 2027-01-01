@@ -97,6 +97,7 @@ private val webTexts = mapOf(
         "Prohlížeč upozornění ze Sekery blokuje. Povolte je v nastavení prohlížeče.",
         "Prehliadač upozornenia zo Sekery blokuje. Povoľte ich v nastaveniach prehliadača.",
     ),
+    "web_about" to listOf("About Sekera, and how to install it", "O Sekeře a jak ji nainstalovat", "O Sekere a ako ju nainštalovať"),
     "web_remove" to listOf("Remove from this browser", "Odebrat z tohoto prohlížeče", "Odobrať z tohto prehliadača"),
     "web_remove_question" to listOf(
         "Remove the group from this browser? The others keep it. You need the invite link to come back.",
