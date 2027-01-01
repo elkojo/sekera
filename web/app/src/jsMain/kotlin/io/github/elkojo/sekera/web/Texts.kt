@@ -79,6 +79,24 @@ private val webTexts = mapOf(
         "Tento prohlížeč už nemá přístup. Co tu vidíte, vám zůstane, ale nic nového nepřijde. Požádejte někoho ze skupiny o novou pozvánku.",
         "Tento prehliadač už nemá prístup. Čo tu vidíte, vám zostane, ale nič nové nepríde. Požiadajte niekoho zo skupiny o novú pozvánku.",
     ),
+    "web_new_version" to listOf("There is a new version of Sekera.", "Je tu nová verze Sekery.", "Je tu nová verzia Sekery."),
+    "web_reload" to listOf("Reload", "Načíst znovu", "Načítať znova"),
+    "web_notify" to listOf("Notify me while Sekera is open", "Upozorňovat, když je Sekera otevřená", "Upozorňovať, keď je Sekera otvorená"),
+    "web_notify_help" to listOf(
+        "Sekera may be minimised or in another tab. When it is closed, no notifications arrive.",
+        "Sekera může být minimalizovaná nebo v jiné kartě. Když je zavřená, žádná upozornění nepřijdou.",
+        "Sekera môže byť minimalizovaná alebo na inej karte. Keď je zatvorená, žiadne upozornenia neprídu.",
+    ),
+    "web_notify_android" to listOf(
+        "Android soon pauses web apps in the background. For reliable notifications, install the Sekera app for Android.",
+        "Android webové aplikace na pozadí brzy pozastaví. Pro spolehlivá upozornění si nainstalujte aplikaci Sekera pro Android.",
+        "Android webové aplikácie na pozadí čoskoro pozastaví. Pre spoľahlivé upozornenia si nainštalujte aplikáciu Sekera pre Android.",
+    ),
+    "web_notify_blocked" to listOf(
+        "The browser blocks notifications from Sekera. Allow them in the settings of the browser.",
+        "Prohlížeč upozornění ze Sekery blokuje. Povolte je v nastavení prohlížeče.",
+        "Prehliadač upozornenia zo Sekery blokuje. Povoľte ich v nastaveniach prehliadača.",
+    ),
     "web_remove" to listOf("Remove from this browser", "Odebrat z tohoto prohlížeče", "Odobrať z tohto prehliadača"),
     "web_remove_question" to listOf(
         "Remove the group from this browser? The others keep it. You need the invite link to come back.",

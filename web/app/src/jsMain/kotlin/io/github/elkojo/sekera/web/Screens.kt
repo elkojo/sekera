@@ -78,6 +78,8 @@ private fun HTMLElement.syncButton(app: App, group: Group?) = button(t("sync_now
 /** On iPhones an app on the Home Screen has its own storage, apart from Safari. */
 fun iosBrowser(): Boolean = appleDevice() && window.navigator.asDynamic().standalone != true
 
+fun androidDevice(): Boolean = window.navigator.userAgent.contains("Android")
+
 /** An iPhone or iPad. */
 fun appleDevice(): Boolean = Regex("iPhone|iPad|iPod").containsMatchIn(window.navigator.userAgent) ||
     (window.navigator.platform == "MacIntel" && window.navigator.asDynamic().maxTouchPoints as Int > 1)

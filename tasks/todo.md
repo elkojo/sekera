@@ -195,7 +195,8 @@ Result of 2027-01-01, in a separate copy, with an invented group: `sync` runs in
 - [x] Backup and update files. The backup format moved from `android` to `shared`, unchanged.
 - [x] Fetched exchange rates, CSV export and import. The rules for rates and for reading tables moved from `android` to `shared`.
 - [x] Settings, scan a QR code, mute, archive, relays, remove access, copy, same people, reminders. Menus as in the Android app.
-- [ ] Next: iPhone and push test (see `docs/Feature_Ideas_R13.md`)
+- [x] Message about a new version, and notifications while it is open
+- [ ] Next: iPhone and push test (see `docs/Feature_Ideas_R14.md`)
 - [x] Android 0.6.1: invites use sekera.app, and saving "Edit group" no longer undoes what others changed while the form was open
 
 Checked: 19 phone tests, unit tests, lint and the shrunk Android build. Two Chrome profiles over the real relays: an entry arrived in 0.3 s, and one made offline arrived later. The main steps also in Firefox and WebKit, the engine of Safari.
@@ -205,3 +206,5 @@ Not in this version: creating groups, settings, backup, history, fetched exchang
 nos.lol and nostr.mom refused connections during the tests (429, too many). The other two were enough.
 
 Known limit, also on Android: if two people edit the same person in a group before hearing of each other (for example offline), the later save wins as a whole. A rename can then be lost, and has to be typed again. Entries have a history for this, people do not.
+
+Found on 2027-01-01, in both apps: `Syncer.sync` waits for the slowest relay before the next sync can start. If a relay accepts no connection, a new entry can leave up to about 20 seconds late, although other relays work. Nothing is lost. Possible fix: one queue per relay instead of one for all, with a test that uses a relay that hangs.

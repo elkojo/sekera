@@ -17,6 +17,11 @@ object Settings {
         get() = read("automatic_rates") == "true"
         set(value) = write("automatic_rates", "$value")
 
+    /** Off until the user turns them on. Use [Notifications.on], which also knows whether the browser allows them. */
+    var notifications: Boolean
+        get() = read("notifications") == "true"
+        set(value) = write("notifications", "$value")
+
     /** "light", "dark", or empty for the one of the system. */
     var theme: String
         get() = read("theme").orEmpty().takeIf { it == "light" || it == "dark" }.orEmpty()
@@ -57,6 +62,13 @@ fun HTMLElement.settingsScreen(app: App) {
         add("label", "field") {
             add("span", text = t("text_size"))
             select(t("text_size"), Settings.TEXT_SIZES.map { "$it" to t("percent", it) }, "${Settings.textSize}") { Settings.textSize = it.toInt() }
+        }
+        if (Notifications.possible) {
+            add("h2", text = t("notifications"))
+            switch(t("web_notify"), Notifications.on) { on -> Notifications.turn(on) { app.listen(); app.draw() } }
+            add("p", "soft small", t("web_notify_help"))
+            if (androidDevice()) add("p", "soft small", t("web_notify_android"))
+            if (Notifications.blocked) add("p", "bad small", t("web_notify_blocked"))
         }
         add("h2", text = t("rates"))
         switch(t("automatic_rates"), Settings.automaticRates) { Settings.automaticRates = it }

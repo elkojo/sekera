@@ -16,3 +16,15 @@ self.addEventListener("fetch", event => {
   const options = { ignoreSearch: event.request.mode === "navigate" }
   event.respondWith(caches.open(NAME).then(cache => cache.match(event.request, options)).then(found => found || fetch(event.request)))
 })
+
+// A tap on a notification shows the group, in the window that is already open if there is one.
+self.addEventListener("notificationclick", event => {
+  event.notification.close()
+  const group = event.notification.data.group
+  event.waitUntil(clients.matchAll({ type: "window", includeUncontrolled: true }).then(windows => {
+    const open = windows.find(window => window.url.startsWith(registration.scope))
+    if (!open) return clients.openWindow("./#/g/" + group)
+    open.postMessage({ group })
+    return open.focus()
+  }))
+})

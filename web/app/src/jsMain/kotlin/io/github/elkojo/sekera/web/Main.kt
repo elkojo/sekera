@@ -6,6 +6,7 @@ import io.github.elkojo.sekera.Groups
 import io.github.elkojo.sekera.NewGroup
 import io.github.elkojo.sekera.News
 import io.github.elkojo.sekera.Syncer
+import io.github.elkojo.sekera.currentTime
 import kotlinx.browser.document
 import kotlinx.browser.window
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -31,8 +32,6 @@ fun main() {
     // Before anything else: the secret should not stay in the address or the history of the browser.
     val invite = window.location.hash.takeIf { Invite.read(it) != null }
     if (invite != null) window.history.replaceState(null, "", "#/join")
-    val worker = window.navigator.asDynamic().serviceWorker
-    if (worker != null) worker.register("sw.js").catch { _: dynamic -> }
     start(invite, takeOver = false)
 }
 
@@ -114,7 +113,9 @@ class App(val groups: Groups, val scope: CoroutineScope, var invite: String?) {
         window.addEventListener("online", { network.value = Any() })
         window.addEventListener("offline", { network.value = null })
         window.addEventListener("beforeunload", { event -> if (unsaved()) event.preventDefault() })
-        document.addEventListener("visibilitychange", { listen() })
+        document.addEventListener("visibilitychange", { visibilityChanged() })
+        Notifications.onTap { group -> if (!stopped) leave { if (shown != "#/g/$group") open("/g/$group") } }
+        versions.start()
         scope.launch { groups.all.collect { refresh() } }
         scope.launch { syncer.status.collect { refresh() } }
         draw()
@@ -127,25 +128,33 @@ class App(val groups: Groups, val scope: CoroutineScope, var invite: String?) {
         scope.cancel()
     }
 
-    /** Only while somebody looks at it. Browsers stop hidden pages anyway. */
-    private fun listen() {
+    private val hidden get() = document.asDynamic().visibilityState == "hidden"
+    private var hiddenSince = 0L
+    private val versions = Versions { leave { window.location.reload() } }
+
+    private fun visibilityChanged() {
+        if (hidden) hiddenSince = currentTime() else {
+            versions.check()
+            // The browser may have paused the page, and the connections can be dead without saying so.
+            if (listening != null && currentTime() - hiddenSince > 30_000 && network.value != null) network.value = Any()
+            clearNotifications()
+        }
+        listen()
+    }
+
+    private fun clearNotifications() {
+        if (!hidden && shown.startsWith("#/g/")) Notifications.clear(shown.removePrefix("#/g/").substringBefore('/'))
+    }
+
+    /** While somebody looks at it, and in the background if notifications are on. */
+    fun listen() {
         listening?.cancel()
-        listening = if (stopped || document.asDynamic().visibilityState == "hidden") null else scope.launch { syncer.live.collect {} }
+        listening = if (stopped || hidden && !Notifications.on) null else scope.launch { syncer.live.collect {} }
     }
 
     private fun announce(group: Group, news: List<News>) {
-        val one = news.singleOrNull()
-        fun of(name: String, author: String?, entry: Entry) =
-            t(name, author ?: t("somebody"), entry.note.ifEmpty { t(kindName(entry.kind)) }, display(entry.amount, Currency.of(entry.currency)!!))
-        toast(
-            group.name + "\n" + when (one) {
-                null -> Texts.plural("news_many", news.size)
-                is News.Added -> of("news_added", one.author, one.entry)
-                is News.Changed -> of("news_changed", one.author, one.entry)
-                is News.Deleted -> of("news_deleted", one.author, one.entry)
-                is News.NewMember -> t("news_member", one.author ?: t("somebody"), one.name)
-            },
-        )
+        toast(group.name + "\n" + Notifications.summary(group, news))
+        if (Notifications.on && (hidden || !document.asDynamic().hasFocus() as Boolean)) Notifications.show(group, news)
     }
 
     private fun refresh() {
@@ -240,6 +249,7 @@ class App(val groups: Groups, val scope: CoroutineScope, var invite: String?) {
             else -> root.listScreen(this, all.values)
         }
         if (!typing) window.scrollTo(0.0, place)
+        clearNotifications()
     }
 
     fun change(group: String, changes: List<Change>, me: String? = null, then: () -> Unit = {}) {
