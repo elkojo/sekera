@@ -1,0 +1,261 @@
+package io.github.elkojo.sekera.web
+
+import io.github.elkojo.sekera.EntryForm
+import io.github.elkojo.sekera.Group
+import io.github.elkojo.sekera.randomId
+import kotlinx.browser.window
+import kotlinx.coroutines.await
+import kotlinx.coroutines.launch
+import org.w3c.dom.HTMLElement
+import org.w3c.dom.HTMLTextAreaElement
+import sekera.core.Change
+import sekera.core.Currency
+import sekera.core.Entry
+import sekera.core.IGNORED_LEFTOVER
+import sekera.core.Kind
+import sekera.core.Member
+import sekera.core.effectOn
+import sekera.core.suggestPayments
+import sekera.core.totalSpent
+import sekera.sync.Invite
+
+fun kindName(kind: Kind) = when (kind) {
+    Kind.EXPENSE -> "expense"
+    Kind.INCOME -> "income"
+    Kind.REPAYMENT -> "repayment"
+}
+
+private fun tone(amount: Long) = if (amount > IGNORED_LEFTOVER) "good" else if (amount < -IGNORED_LEFTOVER) "bad" else ""
+
+private fun myBalance(group: Group): String {
+    val balance = group.balances[group.me] ?: return ""
+    val currency = group.currency ?: return ""
+    return if (balance > IGNORED_LEFTOVER) t("you_get", display(balance, currency)) else if (balance < -IGNORED_LEFTOVER) t("you_owe", display(-balance, currency)) else t("settled")
+}
+
+fun HTMLElement.top(app: App, title: String, parent: String?, tagline: String? = null, actions: HTMLElement.() -> Unit = {}) = add("header") {
+    if (parent != null) iconButton("←", t("back")) { app.back(parent) }
+    add("h1", text = title) { if (tagline != null) add("small", text = tagline) }
+    actions()
+}
+
+fun HTMLElement.listScreen(app: App, groups: Collection<Group>) {
+    top(app, "Sekera", null, t("tagline")) { button(t("join_group"), "tint") { app.open("/join") } }
+    if (groups.isEmpty()) add("main") { add("p", text = t("web_no_groups")) }
+    for (group in groups.sortedByDescending { it.lastChange }) {
+        add("button", "row") {
+            onclick = { app.open("/g/${group.id}") }
+            add("span", "middle", group.name) {
+                if (group.mustSayWho) add("small", "bad", t("who_are_you")) else add("small", text = myBalance(group))
+            }
+        }
+    }
+    add("main") {
+        add("label", "field") {
+            add("span", text = t("language"))
+            select(t("language"), listOf("" to t("theme_system")) + Texts.names, Texts.chosen) { Texts.chosen = it; app.draw() }
+        }
+        if (groups.isNotEmpty()) add("p", "soft small", t("web_updates") + " " + t("web_storage"))
+        add("p", "soft small") {
+            add("a", text = "GitHub (GPL-3.0)") { setAttribute("href", "https://github.com/elkojo/sekera") }
+            append(" · ")
+            add("a", text = "licenses.txt") { setAttribute("href", "licenses.txt") }
+        }
+    }
+}
+
+/** On iPhones an app on the Home Screen has its own storage, apart from Safari. */
+private fun iosBrowser(): Boolean {
+    val navigator = window.navigator.asDynamic()
+    val apple = Regex("iPhone|iPad|iPod").containsMatchIn(window.navigator.userAgent) || (window.navigator.platform == "MacIntel" && navigator.maxTouchPoints as Int > 1)
+    return apple && navigator.standalone != true
+}
+
+fun HTMLElement.joinScreen(app: App) {
+    top(app, t("join_group"), "")
+    add("main") {
+        if (iosBrowser()) add("p", "note", t("web_ios"))
+        val found = el("div")
+        fun show(text: String) {
+            app.invite = text
+            found.textContent = ""
+            if (text.isBlank()) return
+            val invite = Invite.read(text)
+            if (invite == null) {
+                found.add("p", "bad", t("invite_wrong"))
+                return
+            }
+            found.add("p", text = t("join_question", invite.name))
+            found.add("p", "soft small", t("join_relays", invite.relays.joinToString { it.removePrefix("wss://") }))
+            found.add("p", "soft small", t("web_storage"))
+            found.button(t("join"), "main wide") {
+                app.scope.launch {
+                    app.groups.join(invite)
+                    app.invite = null
+                    // Browsers may then keep the data when space is short. Not all of them have this.
+                    runCatching { window.navigator.asDynamic().storage.persist() }
+                    app.replace("/g/${invite.group}")
+                }
+            }
+        }
+        if (app.invite == null) {
+            add("label", "field") {
+                add("span", text = t("web_join_help"))
+                val field = add("textarea") as HTMLTextAreaElement
+                field.rows = 4
+                field.oninput = { show(field.value) }
+            }
+        }
+        appendChild(found)
+        app.invite?.let(::show)
+    }
+}
+
+/** Asks which member uses this browser. [then] runs once that is stored. */
+fun whoAreYou(group: Group, app: App, no: String, closed: () -> Unit, then: () -> Unit) = dialog(t("who_are_you"), closed) { close ->
+    fun choose(changes: List<Change>, me: String) {
+        close()
+        app.change(group.id, changes, me, then)
+    }
+    add("p", "small", t("who_are_you_help"))
+    add("div", "choices") { for (member in group.activeMembers) button(member.name) { choose(emptyList(), member.id) } }
+    button(t("not_in_list"), "plain") {}.let { more ->
+        more.onclick = {
+            more.remove()
+            var name = ""
+            input(t("member_name"), "") { name = it.take(100) }.focus()
+            button(t("ok"), "main") {
+                if (name.isNotBlank()) {
+                    // Somebody who overlooked their name in the list must not appear twice.
+                    val known = group.activeMembers.find { it.name.equals(name.trim(), ignoreCase = true) }
+                    val member = known ?: Member(randomId(), name.trim())
+                    choose(if (known == null) listOf(Change.SetMember(member)) else emptyList(), member.id)
+                }
+            }
+        }
+    }
+    button(no, "plain") { close() }
+}
+
+fun App.whoAreYou(group: Group, no: String, then: () -> Unit) = whoAreYou(group, this, no, {}, then)
+
+fun HTMLElement.groupScreen(app: App, group: Group, balances: Boolean) {
+    top(app, group.name, "") {
+        if (group.shared && !group.lostAccess) button(t("share_group"), "plain") { share(group) }
+    }
+    val currency = group.currency
+    add("div", "tabs") {
+        setAttribute("role", "tablist")
+        for ((isBalances, name, path) in listOf(Triple(false, "entries", ""), Triple(true, "balances", "/balances"))) {
+            button(t(name)) { app.replace("/g/${group.id}$path") }.apply { setAttribute("role", "tab"); setAttribute("aria-selected", "${balances == isBalances}") }
+        }
+    }
+    add("main") {
+        if (group.lostAccess) add("p", "note bad", t("lost_access"))
+        if (currency == null) add("p", text = t("waiting_for_data"))
+        if (group.mustSayWho) add("div", "note") {
+            add("p", text = t("who_are_you_help"))
+            button(t("who_are_you"), "main") { app.whoAreYou(group, t("cancel")) {} }
+        }
+        if (group.state.needsUpdate) add("p", "bad", t("needs_update"))
+        if (group.state.incomplete.isNotEmpty()) add("p", "bad", t("incomplete", group.state.incomplete.size))
+    }
+    if (currency != null) {
+        if (balances) balances(app, group, currency) else entries(app, group, currency)
+        if (group.activeMembers.size > 1 && !balances) button("+  " + t("add_entry"), "add") { app.asMember(group) { app.open("/g/${group.id}/new") } }
+    }
+    add("main") {
+        val status = app.syncer.status.value[group.id]
+        add("p", "soft small", if (status == null) t("not_synced") else t("synced", displayTime(status.time), status.working.size, status.working.size + status.failed.size))
+        button(t("sync_now"), "plain") {
+            app.scope.launch { toast(t(if (app.syncer.sync(setOf(group.id))) "up_to_date" else "no_connection")) }
+        }
+        button(t("web_remove"), "plain bad") {
+            ask(null, t("web_remove_question"), t("web_remove")) {
+                app.scope.launch { app.groups.remove(group.id); app.back("") }
+            }
+        }
+    }
+    // Asks as soon as the data is here, which can be a moment after joining.
+    if (group.mustSayWho && app.later.add(group.id)) whoAreYou(group, app, t("later"), {}, {})
+}
+
+private fun share(group: Group) = dialog(t("share_group")) { close ->
+    add("p", text = t("invite_warning"))
+    add("p", "soft small", t("web_storage"))
+    val link = group.invite().link(INVITE_PAGE)
+    val navigator = window.navigator.asDynamic()
+    add("div", "end-buttons") {
+        button(t("cancel"), "plain") { close() }
+        button(t("send_invite"), "main") {
+            close()
+            val data = js("({})")
+            data.text = t("invite_text", group.name, link)
+            if (navigator.share != null) navigator.share(data).catch { _: dynamic -> } else {
+                navigator.clipboard.writeText(link).then { _: dynamic -> toast(t("web_link_copied")) }
+            }
+        }
+    }
+}
+
+private fun HTMLElement.entries(app: App, group: Group, currency: Currency) {
+    val entries = (group.state.entries + group.state.incomplete).values.sortedWith(compareByDescending<Entry> { it.time }.thenBy { it.id })
+    if (entries.isEmpty()) {
+        add("main") { add("p", text = t("no_entries")) }
+        return
+    }
+    add("div", "summary") {
+        if (group.me != null) add("strong", tone(group.balances[group.me] ?: 0), myBalance(group))
+        add("span", "soft", t("total_spent", display(group.state.totalSpent(), currency)) + " · " + Texts.plural("entry_count", entries.size))
+    }
+    for ((_, month) in entries.groupBy { monthOf(it.time) }) {
+        add("h2", "month") {
+            add("span", text = displayMonth(month.first().time))
+            add("span", text = display(month.filter { it.id in group.state.entries }.totalSpent(), currency))
+        }
+        for (entry in month) entryRow(app, group, entry, currency)
+    }
+}
+
+private fun HTMLElement.entryRow(app: App, group: Group, entry: Entry, currency: Currency) = add("button", "row") {
+    onclick = { app.open("/g/${group.id}/entry/${entry.id}") }
+    val payers = entry.paidBy.joinToString { group.nameOf(it.member) }
+    val people = if (entry.kind == Kind.REPAYMENT) "$payers → ${group.nameOf(entry.splitBetween.single().member)}" else payers
+    avatar(entry.paidBy.first().member, group.nameOf(entry.paidBy.first().member))
+    add("span", "middle", entry.note.ifEmpty { t(kindName(entry.kind)) }) {
+        add("small", text = listOfNotNull(people, t("income").takeIf { entry.kind == Kind.INCOME }, displayDateTime(entry.time)).joinToString(" · "))
+    }
+    add("span", "end", display(entry.amount, Currency.of(entry.currency)!!)) {
+        entry.conversion?.let { add("small", text = display(it.amount, Currency.of(it.to)!!)) }
+        group.me?.let(entry::effectOn)?.let { add("small", if (it > 0) "good" else if (it < 0) "bad" else "", t("for_you", signed(it, currency))) }
+    }
+}
+
+private fun HTMLElement.balances(app: App, group: Group, currency: Currency) {
+    for ((member, balance) in group.balances.entries.sortedBy { group.nameOf(it.key).lowercase() }) {
+        add("div", "row") {
+            avatar(member, group.nameOf(member))
+            add("span", "middle", group.nameOf(member))
+            add("span", "end " + tone(balance), signed(balance, currency))
+        }
+    }
+    add("main") {
+        add("h2", text = t("payments"))
+        val payments = suggestPayments(group.balances)
+        if (payments.isEmpty()) add("p", text = t("settled"))
+        for (payment in payments) {
+            add("p", text = t("pays", group.nameOf(payment.from), group.nameOf(payment.to)) + ", " + display(payment.amount, currency))
+            add("div", "end-buttons") {
+                button(t("mark_paid")) {
+                    app.asMember(group) { app.open("/g/${group.id}/new?${payment.from}&${payment.to}&${payment.amount}") }
+                }
+            }
+        }
+        if (payments.size > 1) button(t("mark_all_paid"), "wide") {
+            val lines = payments.map { t("pays", group.nameOf(it.from), group.nameOf(it.to)) + ", " + display(it.amount, currency) }
+            ask(t("mark_all_paid"), t("mark_all_question"), t("mark_paid"), details = lines) {
+                app.asMember(group) { app.change(group.id, EntryForm.repayAll(group).map { Change.SetEntry(it) }) }
+            }
+        }
+    }
+}

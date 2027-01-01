@@ -11,8 +11,10 @@
   body { font: 18px/1.5 system-ui, sans-serif; max-width: 34rem; margin: 0 auto; padding: 2rem 1.25rem; background: #fafbf8; color: #14261c; }
   h1 { font-size: 1.6rem; }
   a.button { display: block; margin: 1.5rem 0; padding: .9rem; border-radius: 2rem; background: #1f4d3a; color: #fff; text-align: center; text-decoration: none; }
-  [hidden] { display: none; }
-  @media (prefers-color-scheme: dark) { body { background: #111512; color: #dce8df; } a { color: #9fd5b7; } a.button { background: #9fd5b7; color: #06281a; } }
+  a.web { background: none; color: inherit; border: 2px solid currentColor; }
+  a.app[hidden] + a.web { background: #1f4d3a; color: #fff; border: 0; }
+  [hidden] { display: none !important; }
+  @media (prefers-color-scheme: dark) { body { background: #111512; color: #dce8df; } a { color: #9fd5b7; } a.button.app, a.app[hidden] + a.web { background: #9fd5b7; color: #06281a; } }
 </style>
 </head>
 <body>
@@ -20,22 +22,28 @@
 <main lang="en" id="en">
   <h1>You are invited to a group in Sekera</h1>
   <p>Sekera is a free, open source app for shared expenses. No account needed.</p>
-  <a class="button" hidden>Open in Sekera</a>
-  <p>No Sekera yet? <a href="https://github.com/elkojo/sekera/releases">Install it</a> first, then come back to this page and tap the button.</p>
+  <a class="button app" hidden>Open in Sekera</a>
+  <a class="button web" hidden>Continue in the browser</a>
+  <p class="web" hidden>Nothing to install. Works on phones and computers.</p>
+  <p class="install">No Android app yet? <a href="https://github.com/elkojo/sekera/releases">Install it</a> first, then come back to this page and tap the button.</p>
   <p>Keep this link to yourself: whoever has it can read and change the group.</p>
 </main>
 <main lang="cs" id="cs" hidden>
   <h1>Máte pozvánku do skupiny v Sekeře</h1>
   <p>Sekera je svobodná aplikace na společné výdaje. Bez účtu a zdarma.</p>
-  <a class="button" hidden>Otevřít v Sekeře</a>
-  <p>Ještě Sekeru nemáte? Nejdřív si ji <a href="https://github.com/elkojo/sekera/releases">nainstalujte</a>, pak se vraťte sem a klepněte na tlačítko.</p>
+  <a class="button app" hidden>Otevřít v Sekeře</a>
+  <a class="button web" hidden>Pokračovat v prohlížeči</a>
+  <p class="web" hidden>Nic se neinstaluje. Funguje na telefonu i na počítači.</p>
+  <p class="install">Chcete aplikaci pro Android? Nejdřív si ji <a href="https://github.com/elkojo/sekera/releases">nainstalujte</a>, pak se vraťte sem a klepněte na tlačítko.</p>
   <p>Odkaz nikomu nepřeposílejte: kdo ho má, může skupinu číst i měnit.</p>
 </main>
 <main lang="sk" id="sk" hidden>
   <h1>Máte pozvánku do skupiny v Sekere</h1>
   <p>Sekera je slobodná aplikácia na spoločné výdavky. Bez účtu a zadarmo.</p>
-  <a class="button" hidden>Otvoriť v Sekere</a>
-  <p>Ešte Sekeru nemáte? Najprv si ju <a href="https://github.com/elkojo/sekera/releases">nainštalujte</a>, potom sa vráťte sem a ťuknite na tlačidlo.</p>
+  <a class="button app" hidden>Otvoriť v Sekere</a>
+  <a class="button web" hidden>Pokračovať v prehliadači</a>
+  <p class="web" hidden>Nič sa neinštaluje. Funguje na telefóne aj na počítači.</p>
+  <p class="install">Chcete aplikáciu pre Android? Najprv si ju <a href="https://github.com/elkojo/sekera/releases">nainštalujte</a>, potom sa vráťte sem a ťuknite na tlačidlo.</p>
   <p>Odkaz nikomu nepreposielajte: kto ho má, môže skupinu čítať aj meniť.</p>
 </main>
 <script>
@@ -46,10 +54,15 @@
     document.getElementById(language).hidden = false;
   }
   if (/^#[A-Za-z0-9_-]{40,8000}$/.test(location.hash)) {
-    for (const button of document.querySelectorAll("a.button")) {
-      button.href = "sekera://join" + location.hash;
-      button.hidden = false;
+    const android = /Android/.test(navigator.userAgent);
+    for (const element of document.querySelectorAll(".web")) element.hidden = false;
+    for (const link of document.querySelectorAll("a.web")) link.href = "app/" + location.hash;
+    for (const link of document.querySelectorAll("a.app")) {
+      link.href = "sekera://join" + location.hash;
+      link.hidden = !android;
     }
+    // The other app exists only for Android.
+    for (const element of document.querySelectorAll(".install")) element.hidden = !android;
   }
 </script>
 </body>

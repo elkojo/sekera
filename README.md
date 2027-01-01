@@ -23,9 +23,20 @@ Split shared expenses with friends: a trip, a flat, a party. Free and open sourc
 - Light and dark appearance, and adjustable text size.
 - English, Czech and Slovak. Android 8 or newer, on a 64-bit phone. No Google services needed.
 
-## Install
+## Use it in the browser
 
-Návod v češtině: [docs/Instalace_R00.md](docs/Instalace_R00.md)
+Nothing to install, for iPhones, computers and everybody else: open the invite link that a friend sent you and choose "Continue in the browser". The web app is at [elkojo.github.io/sekera/app](https://elkojo.github.io/sekera/app/).
+
+- It can join groups, show entries and balances, add, change and delete entries, and mark debts as paid. Creating and editing groups, searching, the change history, backup and notifications exist only in the Android app for now.
+- It works offline. Changes by others arrive only while the page is open.
+- Your browser keeps the data and may delete it. Keep the invite link: it brings a group back, except for changes that were not sent yet.
+- **iPhone and iPad:** first open the address above in Safari and add it to the Home Screen (Share, Add to Home Screen). Open Sekera from there, tap Join and paste the invite link. The Home Screen app does not see groups that you joined in Safari.
+
+It is new, and was not tried on a real iPhone yet.
+
+## Install on Android
+
+Návod v češtině: [docs/Instalace_R01.md](docs/Instalace_R01.md)
 
 **With Zapstore:** install [Zapstore](https://zapstore.dev), search for Sekera and tap Install. Updates come the same way.
 
@@ -52,7 +63,7 @@ Google plans to block apps of developers who are not registered with Google. Thi
 5. Choose "indefinitely" rather than 7 days. Otherwise updates of Sekera will fail later.
 6. Install Sekera as described above. Android still shows a warning, where you tap "Install Anyway".
 
-After that you can turn the developer options off again. Names in the menus can differ. This follows [Google's description](https://developer.android.com/developer-verification/guides/faq) as of January 2027 and was not tried on a phone yet. A web app that needs no installation is planned.
+After that you can turn the developer options off again. Names in the menus can differ. This follows [Google's description](https://developer.android.com/developer-verification/guides/faq) as of January 2027 and was not tried on a phone yet. Or use Sekera in the browser, which needs no installation.
 
 ## Join a group
 

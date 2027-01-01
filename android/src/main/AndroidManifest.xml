@@ -46,7 +46,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data
                     android:host="elkojo.github.io"
-                    android:pathPrefix="/sekera/"
+                    android:path="/sekera/"
                     android:scheme="https" />
             </intent-filter>
             <intent-filter>

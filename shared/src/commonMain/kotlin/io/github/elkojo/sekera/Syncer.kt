@@ -27,7 +27,7 @@ import sekera.sync.NostrEvent
 import sekera.sync.RelayConnection
 import sekera.sync.RelayException
 import sekera.sync.RelayRefused
-import sekera.sync.WebRelay
+import sekera.sync.openRelay
 import sekera.sync.syncWithRelay
 import sekera.sync.unpack
 
@@ -43,8 +43,8 @@ class Syncer(
     scope: CoroutineScope,
     /** Something that identifies the current network, or null while there is none. */
     network: Flow<Any?> = flowOf(Unit),
-    private val now: () -> Long = System::currentTimeMillis,
-    private val connect: (String) -> RelayConnection = WebRelay::open,
+    private val now: () -> Long = ::currentTime,
+    private val connect: (String) -> RelayConnection = ::openRelay,
 ) {
     private val running = Mutex()
     private val latest = MutableStateFlow<Map<String, SyncStatus>>(emptyMap())

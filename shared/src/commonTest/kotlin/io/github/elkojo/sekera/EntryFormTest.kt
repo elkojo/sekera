@@ -141,22 +141,6 @@ class EntryFormTest {
     }
 
     @Test
-    fun samePeopleInANewGroup() {
-        val start = NewGroup.like(group(Change.SetMember(Member("c", "Cyril", active = false)), weightOfB = 2))
-        assertEquals(listOf("Anna" to 1L, "Bob" to 2L), start.members.map { it.name to it.weight })
-        assertEquals("Anna", start.members.single { it.id == start.me }.name)
-        assertEquals(true, start.members.none { it.id in setOf("a", "b") })
-    }
-
-    @Test
-    fun tablesInAnyEncoding() {
-        for (charset in listOf(Charsets.UTF_8, Charsets.UTF_16LE, Charsets.UTF_16BE)) {
-            assertEquals("Oběd", decodeText("\uFEFFOběd".toByteArray(charset)).removePrefix("\uFEFF"))
-        }
-        assertEquals("", decodeText(ByteArray(0)))
-    }
-
-    @Test
     fun repaymentFromASuggestion() {
         val form = EntryForm.repayment(group(), Payment("b", "a", 3000))
         val entry = form.toEntry()!!

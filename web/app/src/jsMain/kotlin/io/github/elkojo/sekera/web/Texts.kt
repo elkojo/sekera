@@ -1,0 +1,124 @@
+package io.github.elkojo.sekera.web
+
+import io.github.elkojo.sekera.localDay
+import kotlinx.browser.localStorage
+import kotlinx.browser.window
+import sekera.core.Currency
+import sekera.core.formatAmount
+import kotlin.js.Date
+
+/** Texts that only the web app needs: English, Czech, Slovak. All others come from the Android app. */
+private val webTexts = mapOf(
+    "web_no_groups" to listOf(
+        "No groups yet. Open an invite link that a friend sent you, or paste it under \"Join\". New groups are created in the Android app for now.",
+        "Zatím žádné skupiny. Otevřete odkaz s pozvánkou od kamaráda, nebo ho vložte přes „Přidat se“. Nové skupiny se zatím zakládají v aplikaci pro Android.",
+        "Zatiaľ žiadne skupiny. Otvorte odkaz s pozvánkou od kamaráta, alebo ho vložte cez „Pridať sa“. Nové skupiny sa zatiaľ zakladajú v aplikácii pre Android.",
+    ),
+    "web_join_help" to listOf("Paste the invite link.", "Vložte odkaz s pozvánkou.", "Vložte odkaz s pozvánkou."),
+    "web_storage" to listOf(
+        "Your browser keeps the group on this device and may delete it, for example when you clear website data. Keep the invite link: it brings the group back.",
+        "Prohlížeč má skupinu uloženou v tomto zařízení a může ji smazat, například když vymažete data webů. Odkaz s pozvánkou si nechte: skupinu vrátí zpět.",
+        "Prehliadač má skupinu uloženú v tomto zariadení a môže ju zmazať, napríklad keď vymažete údaje webov. Odkaz s pozvánkou si nechajte: skupinu vráti späť.",
+    ),
+    "web_updates" to listOf(
+        "Changes by others arrive while this page is open.", "Změny od ostatních přicházejí, když je tato stránka otevřená.", "Zmeny od ostatných prichádzajú, keď je táto stránka otvorená.",
+    ),
+    "web_ios" to listOf(
+        "On an iPhone or iPad: first add Sekera to the Home Screen (Share, Add to Home Screen), open it from there, and paste the invite link. The Home Screen app does not see groups that you joined in Safari.",
+        "Na iPhonu a iPadu: nejdřív si Sekeru přidejte na plochu (Sdílet, Přidat na plochu), otevřete ji odtud a vložte odkaz s pozvánkou. Aplikace na ploše nevidí skupiny, ke kterým jste se přidali v Safari.",
+        "Na iPhone a iPade: najprv si Sekeru pridajte na plochu (Zdieľať, Pridať na plochu), otvorte ju odtiaľ a vložte odkaz s pozvánkou. Aplikácia na ploche nevidí skupiny, ku ktorým ste sa pridali v Safari.",
+    ),
+    "web_elsewhere" to listOf("Sekera is open in another tab or window.", "Sekera je otevřená v jiné kartě nebo okně.", "Sekera je otvorená na inej karte alebo v inom okne."),
+    "web_use_here" to listOf("Use it here", "Použít tady", "Použiť tu"),
+    "web_no_storage" to listOf(
+        "This browser does not let Sekera store anything. Private windows often do this.",
+        "Tento prohlížeč nedovolí Sekeře nic uložit. V anonymních oknech je to běžné.",
+        "Tento prehliadač nedovolí Sekere nič uložiť. V anonymných oknách je to bežné.",
+    ),
+    "web_not_saved" to listOf("This could not be saved. Reload the page and try again.", "Nepodařilo se to uložit. Načtěte stránku znovu a zkuste to ještě jednou.", "Nepodarilo sa to uložiť. Načítajte stránku znova a skúste to ešte raz."),
+    "web_link_copied" to listOf("Invite link copied.", "Odkaz s pozvánkou zkopírován.", "Odkaz s pozvánkou skopírovaný."),
+    "web_remove" to listOf("Remove from this browser", "Odebrat z tohoto prohlížeče", "Odobrať z tohto prehliadača"),
+    "web_remove_question" to listOf(
+        "Remove the group from this browser? The others keep it. You need the invite link to come back.",
+        "Odebrat skupinu z tohoto prohlížeče? Ostatním zůstane. K návratu budete potřebovat odkaz s pozvánkou.",
+        "Odobrať skupinu z tohto prehliadača? Ostatným zostane. Na návrat budete potrebovať odkaz s pozvánkou.",
+    ),
+)
+
+object Texts {
+    private val languages = listOf("en", "cs", "sk")
+    val names = listOf("en" to "English", "cs" to "Čeština", "sk" to "Slovenčina")
+
+    /** Empty means the language of the browser. */
+    var chosen: String
+        get() = runCatching { localStorage.getItem("language") }.getOrNull().orEmpty()
+        set(value) { runCatching { localStorage.setItem("language", value) } }
+
+    val language: String get() = chosen.takeIf { it in languages } ?: window.navigator.language.take(2).takeIf { it in languages } ?: "en"
+
+    /** With the region, so that dates and numbers look as usual. */
+    val locale: String get() = window.navigator.language.takeIf { it.startsWith(language) } ?: language
+
+    private fun find(name: String): String? = when (language) {
+        "cs" -> csTexts[name]
+        "sk" -> skTexts[name]
+        else -> null
+    } ?: enTexts[name]
+
+    fun get(name: String): String = webTexts[name]?.get(languages.indexOf(language)) ?: find(name) ?: name
+
+    fun plural(name: String, count: Int): String {
+        val rules = js("Intl.PluralRules")
+        val locale = language
+        val rule = js("new rules(locale)").select(count) as String
+        return fill(find("$name#$rule") ?: get("$name#other"), listOf(count))
+    }
+
+    fun fill(text: String, values: List<Any>): String {
+        var next = 0
+        return Regex("%(?:(\\d)\\$)?[sd]|%%").replace(text) { found ->
+            if (found.value == "%%") "%" else values[found.groupValues[1].toIntOrNull()?.minus(1) ?: next++].toString()
+        }
+    }
+}
+
+fun t(name: String, vararg values: Any): String = Texts.fill(Texts.get(name), values.toList())
+
+private fun options(vararg values: Pair<String, Any>): dynamic {
+    val options = js("({})")
+    for ((key, value) in values) options[key] = value
+    return options
+}
+
+/** "1 234,50 CZK". The digits go to the browser as text, so that nothing is rounded. */
+fun display(amount: Long, currency: Currency): String {
+    val locale = Texts.locale
+    val options = options("minimumFractionDigits" to currency.decimals, "maximumFractionDigits" to currency.decimals)
+    val text = formatAmount(amount, currency)
+    return (js("new Intl.NumberFormat(locale, options)").format(text) as String) + "\u00A0" + currency.code
+}
+
+fun signed(amount: Long, currency: Currency): String = (if (amount > 0) "+" else "") + display(amount, currency)
+
+private fun format(time: Long, options: dynamic): String {
+    val locale = Texts.locale
+    val date = Date(time.toDouble())
+    return js("new Intl.DateTimeFormat(locale, options)").format(date) as String
+}
+
+fun displayDateTime(time: Long): String = format(time, options("dateStyle" to "medium", "timeStyle" to "short"))
+
+fun displayDate(time: Long): String = format(time, options("dateStyle" to "medium"))
+
+fun displayTime(time: Long): String = format(time, options("timeStyle" to "short"))
+
+fun displayMonth(time: Long): String = format(time, options("month" to "long", "year" to "numeric")).replaceFirstChar { it.uppercase() }
+
+/** "2026-12", in the time zone of this device. */
+fun monthOf(time: Long): String = localDay(time).take(7)
+
+fun currencyName(code: String): String {
+    if (code == Currency.SAT) return "Satoshi (Bitcoin)"
+    val locale = Texts.locale
+    return runCatching { js("new Intl.DisplayNames([locale], { type: 'currency' })").of(code) as String }.getOrDefault(code)
+}

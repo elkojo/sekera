@@ -119,7 +119,7 @@ Decided by the owner: notify about every change by others, no check every 5 minu
 - [x] CSV export and import (planned for Phase 4)
 - [x] From the idea list: F1 text search, F3 sums, F4 all or none, F6 copy, F20 and V17 time, F31 same people, F43 give the rest to one person, F2 archive, F34 what the bank charged, V1 avatars, V3 header, V5 what an entry means for me
 - [x] Tests, lint, release build on an emulator in English and Czech
-- [ ] Released, and on Zapstore
+- [x] Released, and on Zapstore
 - [ ] On the owner's phone: does the icon appear now? If not, look at "Last check in the background" in the settings.
 
 ### Review
@@ -138,21 +138,21 @@ Decided by the owner: language as a setting, Slovak, all four functions below, o
 - [x] F12 reminder text through any app
 - [x] V2 entries grouped by month, with a sum
 - [x] Tests, lint, release build on an emulator in all three languages
-- [ ] Released, and on Zapstore
+- [x] Released, and on Zapstore
 
 ### Review
 
 - No change of the stored group data. 0.4.0 and 0.5.0 work together.
 - Tried on the emulator with a real folder: 7 backups leave the newest 5, another file stays, the file opens with the password, a missing folder gives a warning on the main screen. The next run is planned in 7 days. A run by Android itself after a week was not waited for.
 - The language setting for Android before 13 was tried on Android 16 with the switch forced. Not tried on a real old phone.
-- The Slovak texts were written by Claude. A native speaker should read them.
+- The Slovak texts were written by Claude. The owner checked them on 2027-01-01.
 
 ## Towards 1.0
 
 - [x] Owner, real phones: sharing by link and QR code, notifications on GrapheneOS, update files through Signal and WhatsApp (all work, reported 2027-01-01)
 - [x] Install steps for friends, in the README and in Czech
 - [ ] Try Google's "advanced flow" on a stock phone when it is available here, and correct the steps
-- [ ] Slovak read by a native speaker
+- [x] Slovak checked by the owner (2027-01-01). Mistakes are corrected when somebody reports them.
 - [ ] Relay test on 2027-01-14, then choose the default relays
 - [ ] Remove `signAgain` just before 1.0.0
 
@@ -164,4 +164,33 @@ Chosen by the owner. No change of the stored data.
 - [x] F22 ask before typed text is thrown away, F21 undo after deleting, F39 possible duplicate
 - [x] F13 mark everything as paid, F1 and F30 filters, F27 equal split with extras
 - [x] Tests, lint, release build on an emulator
-- [ ] Released, and on Zapstore
+- [x] Released, and on Zapstore
+
+## Phase 5, first test: does the protocol work in a browser?
+
+- [x] Same keys, encryption and signatures as the Android app, in both directions
+- [x] `core` in a browser gives the same balances
+- [x] Read and write on the default relays from a web page
+
+Result of 2027-01-01, in a separate copy, with an invented group: `sync` runs in JavaScript with `nostr-tools` 2.27.0, `@noble/curves` and `@noble/hashes` 2.4.0 behind the `Nostr` interface. All 13 sync tests pass in Node. Chrome on a computer read and wrote on all four default relays. Protocol code: 480 kB, 144 kB compressed. 1,000 operations were decrypted and checked in 0.4 s. Not tried: Safari, Firefox, a real phone.
+
+- [ ] Push from an Android phone to an iPhone (needs an iPhone)
+
+## Phase 5, first version of the web app (2027-01-01)
+
+- [x] Move groups, syncing, news and the entry form to `shared`, used by Android and the web
+- [x] Join by link, who are you, entries, balances, add, edit, delete with undo, mark as paid
+- [x] English, Czech, Slovak. Light and dark.
+- [x] Opens and works offline, sends later. Only one active tab.
+- [x] Invite page: "Continue in the browser"
+- [x] Shown to the owner, who asked to publish it
+- [x] `pages.yml` tests, builds and publishes `:web:site`
+- [ ] Try it on a real iPhone and on Android browsers
+- [x] README and install guide: mention the web app
+- [ ] Next version: edit a group, search entries (see `docs/Feature_Ideas_R06.md`)
+
+Checked: 19 phone tests, unit tests, lint and the shrunk Android build. Two Chrome profiles over the real relays: an entry arrived in 0.3 s, and one made offline arrived later. The main steps also in Firefox and WebKit, the engine of Safari.
+Not checked: real phones. The shrunk Android build was only built, not opened.
+
+Not in this version: creating groups, settings, backup, history, fetched exchange rates, update files, push.
+nos.lol and nostr.mom refused connections during the tests (429, too many). The other two were enough.

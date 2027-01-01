@@ -33,7 +33,7 @@ jobs:
         run: grep -qF "versionName = \"${VERSION#v}\"" android/build.gradle.kts
 
       - name: Test
-        run: ./gradlew :core:jvmTest :core:jsNodeTest :sync:jvmTest :android:testDebugUnitTest
+        run: ./gradlew :core:jvmTest :core:jsNodeTest :sync:jvmTest :shared:jvmTest :android:testDebugUnitTest
 
       - name: Check that no Google or tracking library slipped in
         run: |

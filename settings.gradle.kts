@@ -14,4 +14,5 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "sekera"
-include(":core", ":sync", ":android")
+include(":core", ":sync", ":shared", ":android", ":web")
+project(":web").projectDir = file("web/app")

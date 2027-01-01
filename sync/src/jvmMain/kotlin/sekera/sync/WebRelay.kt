@@ -21,6 +21,8 @@ import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import java.util.concurrent.TimeUnit
 
+public actual fun openRelay(address: String): RelayConnection = WebRelay.open(address)
+
 public class WebRelay private constructor(override val address: String, private val timeout: Long) : RelayConnection {
     private val incoming = Channel<JsonArray>(Channel.UNLIMITED)
     private lateinit var socket: WebSocket

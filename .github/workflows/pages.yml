@@ -1,10 +1,17 @@
-name: Publish the invite page
+name: Publish the invite page and the web app
 
 on:
   push:
     branches: [main]
     paths:
-      - 'web/invite/**'
+      - 'web/**'
+      - 'core/**'
+      - 'sync/**'
+      - 'shared/**'
+      - 'android/src/main/res/values*/strings.xml'
+      - 'gradle/**'
+      - 'kotlin-js-store/**'
+      - '*.kts'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -26,9 +33,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+      - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - name: Test
+        run: ./gradlew :core:jsNodeTest :sync:jsNodeTest :shared:jsNodeTest
+      - name: Build
+        run: ./gradlew :web:site
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
-          path: web/invite
+          path: web/app/build/site
       - id: publish
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

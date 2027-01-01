@@ -1,0 +1,218 @@
+package io.github.elkojo.sekera.web
+
+import io.github.elkojo.sekera.Group
+import io.github.elkojo.sekera.Groups
+import io.github.elkojo.sekera.News
+import io.github.elkojo.sekera.Syncer
+import kotlinx.browser.document
+import kotlinx.browser.window
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import org.w3c.dom.HTMLElement
+import sekera.core.Change
+import sekera.core.Currency
+import sekera.core.Entry
+import sekera.sync.Invite
+
+/** The part of the address after this one shows the same page to everybody. Invites are made for it. */
+const val INVITE_PAGE = "https://elkojo.github.io/sekera/"
+
+fun main() {
+    // Before anything else: the secret should not stay in the address or the history of the browser.
+    val invite = window.location.hash.takeIf { Invite.read(it) != null }
+    if (invite != null) window.history.replaceState(null, "", "#/join")
+    val worker = window.navigator.asDynamic().serviceWorker
+    if (worker != null) worker.register("sw.js").catch { _: dynamic -> }
+    start(invite, takeOver = false)
+}
+
+private fun start(invite: String?, takeOver: Boolean) {
+    var app: App? = null
+    whenAlone(
+        takeOver,
+        taken = {
+            app?.stop()
+            message(t("web_elsewhere"), t("web_use_here")) { start(invite, takeOver = true) }
+        },
+        start = {
+            val scope = CoroutineScope(
+                SupervisorJob() + Dispatchers.Main + CoroutineExceptionHandler { _, e ->
+                    console.error(e.message)
+                    toast(t("web_not_saved"))
+                },
+            )
+            scope.launch {
+                // The other tab may still be writing its last change.
+                if (takeOver) delay(500)
+                val store = try {
+                    WebStore.open()
+                } catch (_: StorageException) {
+                    message(t("web_no_storage"))
+                    return@launch
+                }
+                app = App(Groups(store, Dispatchers.Main), scope, invite).also { it.run() }
+            }
+        },
+    )
+}
+
+private fun message(text: String, button: String? = null, click: () -> Unit = {}) {
+    val root = document.getElementById("app") as HTMLElement
+    root.textContent = ""
+    root.add("main") {
+        add("h1", text = "Sekera")
+        add("p", text = text)
+        if (button != null) button(button, "main wide", click)
+    }
+}
+
+/** Shows one screen at a time. The part of the address after # says which. */
+class App(val groups: Groups, val scope: CoroutineScope, var invite: String?) {
+    private val root = document.getElementById("app") as HTMLElement
+    private val network = MutableStateFlow<Any?>(if (window.navigator.onLine) Unit else null)
+    val syncer = Syncer(groups, scope, network)
+    private var listening: Job? = null
+    private var stopped = false
+
+    /** A screen where somebody types is not drawn again when data arrives. */
+    private var typing = false
+    private var shown = ""
+
+    /** Set by a form with something that would be lost. */
+    var unsaved: () -> Boolean = { false }
+
+    /** Groups where the user already said "Later". */
+    val later = mutableSetOf<String>()
+
+    suspend fun run() {
+        groups.load()
+        groups.onLocalChange = { scope.launch { syncer.sync() } }
+        groups.onNews = { group, news -> announce(group, news) }
+        window.onhashchange = { if (!stopped) addressChanged() }
+        window.addEventListener("online", { network.value = Any() })
+        window.addEventListener("offline", { network.value = null })
+        window.addEventListener("beforeunload", { event -> if (unsaved()) event.preventDefault() })
+        document.addEventListener("visibilitychange", { listen() })
+        scope.launch { groups.all.collect { refresh() } }
+        scope.launch { syncer.status.collect { refresh() } }
+        draw()
+        listen()
+    }
+
+    fun stop() {
+        stopped = true
+        unsaved = { false }
+        scope.cancel()
+    }
+
+    /** Only while somebody looks at it. Browsers stop hidden pages anyway. */
+    private fun listen() {
+        listening?.cancel()
+        listening = if (stopped || document.asDynamic().visibilityState == "hidden") null else scope.launch { syncer.live.collect {} }
+    }
+
+    private fun announce(group: Group, news: List<News>) {
+        val one = news.singleOrNull()
+        fun of(name: String, author: String?, entry: Entry) =
+            t(name, author ?: t("somebody"), entry.note.ifEmpty { t(kindName(entry.kind)) }, display(entry.amount, Currency.of(entry.currency)!!))
+        toast(
+            group.name + "\n" + when (one) {
+                null -> Texts.plural("news_many", news.size)
+                is News.Added -> of("news_added", one.author, one.entry)
+                is News.Changed -> of("news_changed", one.author, one.entry)
+                is News.Deleted -> of("news_deleted", one.author, one.entry)
+                is News.NewMember -> t("news_member", one.author ?: t("somebody"), one.name)
+            },
+        )
+    }
+
+    private fun refresh() {
+        if (!typing && !stopped) draw()
+    }
+
+    /** How many of our own screens the browser can go back to. Kept in the history, so that it is right after a reload. */
+    private val depth get() = (window.history.state.asDynamic()?.depth as? Int) ?: 0
+
+    private fun state(depth: Int): dynamic = js("({ depth: depth })")
+
+    fun open(address: String) {
+        window.history.pushState(state(depth + 1), "", "#$address")
+        draw()
+        window.scrollTo(0.0, 0.0)
+    }
+
+    fun replace(address: String) {
+        window.history.replaceState(window.history.state, "", "#$address")
+        draw()
+    }
+
+    /** Asks first if something would be lost. */
+    fun back(parent: String) {
+        if (depth > 0) window.history.back() else leave { replace(parent) }
+    }
+
+    private fun leave(action: () -> Unit) {
+        if (!unsaved()) return action()
+        ask(null, t("discard_question"), t("discard"), t("keep_editing")) {
+            unsaved = { false }
+            action()
+        }
+    }
+
+    private fun addressChanged() {
+        val address = window.location.hash
+        if (Invite.read(address) != null) {
+            invite = address
+            window.history.replaceState(null, "", "#/join")
+        }
+        if (unsaved()) {
+            // The browser has already gone back. Stay here until the user has decided.
+            window.history.pushState(state(depth + 1), "", shown)
+            leave { window.history.back() }
+            return
+        }
+        draw()
+        window.scrollTo(0.0, 0.0)
+    }
+
+    /** Builds the current screen from the data. */
+    fun draw() {
+        val all = groups.all.value ?: return
+        val place = window.scrollY
+        unsaved = { false }
+        shown = window.location.hash
+        document.documentElement!!.setAttribute("lang", Texts.language)
+        val (path, query) = shown.removePrefix("#/").split('?').let { it[0].split('/') to it.getOrElse(1) { "" } }
+        val group = all[path.getOrNull(1)]
+        typing = false
+        root.textContent = ""
+        when {
+            path[0] == "join" -> { typing = true; root.joinScreen(this) }
+            path[0] == "g" && group != null -> when (path.getOrNull(2)) {
+                "new", "entry" -> { typing = true; EntryScreen(this, group, root, path.getOrNull(3), query) }
+                else -> root.groupScreen(this, group, balances = path.getOrNull(2) == "balances")
+            }
+            else -> root.listScreen(this, all.values)
+        }
+        if (!typing) window.scrollTo(0.0, place)
+    }
+
+    fun change(group: String, changes: List<Change>, me: String? = null, then: () -> Unit = {}) {
+        scope.launch {
+            groups.change(group, changes, me)
+            then()
+        }
+    }
+
+    /** Runs [action] at once, or after the user has said who they are. */
+    fun asMember(group: Group, action: () -> Unit) {
+        if (group.mustSayWho) whoAreYou(group, t("cancel"), action) else action()
+    }
+}

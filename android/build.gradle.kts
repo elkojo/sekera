@@ -48,7 +48,7 @@ android {
 }
 
 dependencies {
-    implementation(project(":sync"))
+    implementation(project(":shared"))
     implementation(libs.work)
     implementation(libs.zxing)
     implementation(libs.zxing.android)

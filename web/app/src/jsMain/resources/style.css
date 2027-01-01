@@ -1,0 +1,69 @@
+:root {
+  color-scheme: light dark;
+  --back: #fafbf8; --text: #14261c; --soft: #55635a; --line: #cfd8d0; --panel: #eef2ec; --tint: #dce8df;
+  --main: #1f4d3a; --on-main: #fff; --button: #c9e8d6; --on-button: #06281a; --good: #1f4d3a; --bad: #b3261e;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --back: #111512; --text: #dce8df; --soft: #a5b3a9; --line: #3a423c; --panel: #1c211d; --tint: #2c3d33;
+    --main: #9fd5b7; --on-main: #06281a; --button: #1f4d3a; --on-button: #c9e8d6; --good: #9fd5b7; --bad: #ffb4ab;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--back); color: var(--text); font: 1rem/1.45 system-ui, sans-serif; }
+#app { max-width: 40rem; margin: 0 auto; padding-bottom: 7rem; }
+header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: .5rem; min-height: 4rem; padding: env(safe-area-inset-top) 1rem 0; background: var(--back); }
+header h1 { flex: 1; min-width: 0; margin: 0; font-size: 1.35rem; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+header small { display: block; font-size: .9rem; color: var(--soft); overflow: hidden; text-overflow: ellipsis; }
+h2 { margin: 1.4rem 0 .4rem; font-size: .95rem; font-weight: 600; color: var(--main); }
+main { padding: 0 1rem; }
+p { margin: .5rem 0; }
+a { color: inherit; }
+button, select, input { font: inherit; color: inherit; }
+button { min-height: 2.75rem; padding: .4rem 1rem; border: 1px solid var(--line); border-radius: 1.5rem; background: none; color: var(--main); font-weight: 500; cursor: pointer; }
+button:disabled { opacity: .45; cursor: default; }
+button.main { border-color: transparent; background: var(--main); color: var(--on-main); }
+button.tint { border-color: transparent; background: var(--tint); color: var(--text); }
+button.plain { border-color: transparent; }
+button.bad { color: var(--bad); }
+button.icon { width: 2.75rem; padding: 0; border: 0; font-size: 1.5rem; line-height: 1; color: var(--text); }
+button.add { position: fixed; z-index: 2; right: max(1rem, calc(50vw - 19rem)); bottom: calc(1rem + env(safe-area-inset-bottom)); min-height: 3.5rem; padding: 0 1.4rem; border: 0; border-radius: 1rem; background: var(--button); color: var(--on-button); box-shadow: 0 2px 8px #0005; }
+.wide { width: 100%; margin: .3rem 0; }
+:focus-visible { outline: 3px solid var(--main); outline-offset: 2px; }
+.soft { color: var(--soft); }
+.small { font-size: .87rem; }
+.good { color: var(--good); }
+.bad { color: var(--bad); }
+.note { margin: .75rem 0; padding: .8rem 1rem; border-radius: .8rem; background: var(--tint); }
+.tabs { position: sticky; top: calc(4rem + env(safe-area-inset-top)); z-index: 1; display: flex; background: var(--back); border-bottom: 1px solid var(--line); }
+.tabs button { flex: 1; border: 0; border-radius: 0; color: var(--soft); }
+.tabs button[aria-selected=true] { color: var(--main); box-shadow: inset 0 -3px var(--main); }
+.summary { padding: .8rem 1rem; }
+.summary strong { display: block; font-size: 1.35rem; font-weight: 500; }
+.row { display: flex; align-items: center; gap: .8rem; width: 100%; min-height: 3.5rem; padding: .6rem 1rem; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; color: inherit; font-weight: inherit; text-align: start; }
+.row > .middle { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.row > .end { text-align: end; }
+.row small { display: block; color: var(--soft); }
+.row small.good { color: var(--good); } .row small.bad { color: var(--bad); }
+.month { display: flex; justify-content: space-between; gap: 1rem; margin: 0; padding: .5rem 1rem; background: var(--panel); color: var(--text); font-size: .9rem; }
+.avatar { flex: none; display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 50%; color: #fff; font-size: .9rem; font-weight: 600; }
+.a0 { background: #1f6b4d } .a1 { background: #8a4b14 } .a2 { background: #3d5a9e } .a3 { background: #8e3b63 }
+.a4 { background: #5e5a1b } .a5 { background: #6a4a9c } .a6 { background: #1c6a78 } .a7 { background: #a33b32 }
+label.field { display: block; margin: .7rem 0; }
+label.field > span { display: block; margin-bottom: .2rem; font-size: .87rem; color: var(--soft); }
+input:not([type=checkbox]), select, textarea { width: 100%; min-height: 3rem; padding: .5rem .8rem; border: 1px solid var(--soft); border-radius: .4rem; background: var(--back); color: var(--text); font: inherit; }
+.pair { display: flex; gap: .6rem; align-items: end; } .pair > :first-child { flex: 1; } .pair > select { width: 7rem; margin: .7rem 0; }
+.choices { display: flex; flex-wrap: wrap; gap: .5rem; margin: .4rem 0; }
+.choices button { min-height: 2.5rem; border-radius: .7rem; color: var(--text); }
+.choices button[aria-pressed=true] { border-color: transparent; background: var(--tint); box-shadow: inset 0 0 0 2px var(--main); }
+.share { display: flex; align-items: center; gap: .6rem; min-height: 3.2rem; }
+.share label { flex: 1; min-width: 0; display: flex; align-items: center; gap: .7rem; min-height: 2.75rem; overflow-wrap: anywhere; }
+.share input[type=checkbox] { flex: none; width: 1.4rem; height: 1.4rem; accent-color: var(--main); }
+.share > input { width: 6.5rem; flex: none; } .share output { min-width: 6rem; text-align: end; }
+.end-buttons { display: flex; flex-wrap: wrap; justify-content: end; gap: .3rem; }
+dialog { width: min(26rem, calc(100vw - 2rem)); max-height: 85vh; overflow: auto; padding: 1.4rem; border: 0; border-radius: 1.5rem; background: var(--panel); color: var(--text); }
+dialog::backdrop { background: #0008; }
+dialog h2 { margin-top: 0; font-size: 1.3rem; font-weight: 500; color: var(--text); }
+#toast { position: fixed; z-index: 3; left: 50%; bottom: calc(5.5rem + env(safe-area-inset-bottom)); transform: translateX(-50%); display: none; align-items: center; gap: .8rem; width: max-content; max-width: calc(100vw - 2rem); padding: .7rem 1.1rem; border-radius: .6rem; background: #2e312e; color: #fff; }
+#toast.on { display: flex; } #toast span { white-space: pre-line; } #toast button { min-height: 2.2rem; border: 0; color: #9fd5b7; }

@@ -19,7 +19,7 @@ class SekeraApp : Application() {
     /** Saving must finish even when the user leaves the screen. */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
-    val groups by lazy { Groups(Store(this)) }
+    val groups by lazy { Groups(Store(this), Dispatchers.IO) }
     val settings by lazy { Settings(this) }
     val syncer by lazy { Syncer(groups, scope, networks(this)) }
     var rates = Rates()

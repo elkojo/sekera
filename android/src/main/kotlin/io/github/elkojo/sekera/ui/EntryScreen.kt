@@ -67,6 +67,7 @@ import sekera.core.SplitMode
 import sekera.core.formatAmount
 import java.io.IOException
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -123,7 +124,7 @@ private class FormHolder(private val start: EntryForm, private val group: Group,
         loading = true
         request = viewModelScope.launch {
             try {
-                val found = rates.get(form.currency, form.groupCurrency, form.day)
+                val found = rates.get(form.currency, form.groupCurrency, LocalDate.parse(form.day))
                 form = form.copy(rate = found.rate, charged = "", rateDate = found.date, rateSource = Rates.SOURCE)
             } catch (_: IOException) {
                 // An automatic rate of another day must not pass for the right one.
@@ -337,7 +338,7 @@ private fun Shares(form: EntryForm, members: List<Member>, set: (EntryForm.() ->
             val extra = stringResource(R.string.extra)
             if (included && form.splitMode == SplitMode.EQUAL && form.extras != null) {
                 OutlinedTextField(
-                    form.extras[member.id].orEmpty(), { set { copy(extras = extras.orEmpty() + (member.id to it)) } },
+                    form.extras?.get(member.id).orEmpty(), { set { copy(extras = extras.orEmpty() + (member.id to it)) } },
                     Modifier.padding(start = 8.dp).width(96.dp).semantics { contentDescription = "$extra, ${member.name}" },
                     singleLine = true, keyboardOptions = decimal, label = { Text(extra, maxLines = 1) },
                 )

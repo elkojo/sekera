@@ -13,9 +13,6 @@ import sekera.core.formatAmount
 import sekera.core.parseAmount
 import sekera.core.rateOf
 import sekera.core.suggestPayments
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
 
 /** What the user has typed so far. Turns into an [Entry] when it is complete. */
 data class EntryForm(
@@ -59,7 +56,7 @@ data class EntryForm(
     val exactTotal: Long get() = sharing.sumOf { parseAmount(exact[it].orEmpty(), currency) ?: 0 }
     /** What nobody has been given yet, with exact amounts. */
     val left: Long get() = (total ?: 0) - exactTotal
-    val day: LocalDate get() = Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()).toLocalDate()
+    val day: String get() = localDay(time)
     private val plainRate: String
         get() {
             val total = total
@@ -106,7 +103,7 @@ data class EntryForm(
     /** An entry that is probably the same: two people often enter the same bill. */
     fun similarIn(group: Group): Entry? = group.state.entries.values.find {
         it.id != id && it.kind == kind && it.amount == total && it.currency == currency.code &&
-            Instant.ofEpochMilli(it.time).atZone(ZoneId.systemDefault()).toLocalDate() == day
+            localDay(it.time) == day
     }
 
     private fun weightOf(member: String) = weights[member]?.trim()?.toLongOrNull()?.takeIf { it in 1..1000 }
@@ -138,7 +135,7 @@ data class EntryForm(
             else -> sharing.mapNotNull { m -> parseAmount(exact[m].orEmpty(), currency)?.takeIf { it > 0 }?.let { Part(m, it) } }
         }
         val conversion = if (isForeign) {
-            Conversion(groupCurrency.code, converted!!, plainRate, rateDate ?: day.toString(), rateSource)
+            Conversion(groupCurrency.code, converted!!, plainRate, rateDate ?: day, rateSource)
         } else {
             null
         }
@@ -151,7 +148,7 @@ data class EntryForm(
     companion object {
         const val MANUAL = "manual"
 
-        fun new(group: Group, now: Long = System.currentTimeMillis()): EntryForm {
+        fun new(group: Group, now: Long = currentTime()): EntryForm {
             val members = group.activeMembers
             return EntryForm(
                 id = randomId(), basedOn = null, groupCurrency = group.currency!!, kind = Kind.EXPENSE, note = "", amount = "",
@@ -187,7 +184,7 @@ data class EntryForm(
         }
 
         /** A new entry that starts with everything from [entry], except the time. */
-        fun copyOf(group: Group, entry: Entry, now: Long = System.currentTimeMillis()): EntryForm =
+        fun copyOf(group: Group, entry: Entry, now: Long = currentTime()): EntryForm =
             edit(group, entry).copy(id = randomId(), basedOn = null, time = now)
 
         private fun defaultWeights(group: Group) = group.state.members.values.associate { it.id to "${it.weight}" }

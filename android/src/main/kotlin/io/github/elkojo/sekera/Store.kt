@@ -5,28 +5,12 @@ import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
-import sekera.core.Change
-import sekera.core.operationText
-import sekera.core.readOperation
 import sekera.sync.Nostr
 import sekera.sync.Progress
 import sekera.sync.SignedOperation
 
-data class StoredGroup(
-    val id: String,
-    /** The member that uses this phone, if chosen. */
-    val me: String?,
-    /** The secret that gives access to the shared group. */
-    val key: String,
-    val operations: List<SignedOperation>,
-    /** From the invite. Used until the group's own data has arrived. */
-    val name: String = "",
-    val relays: List<String> = emptyList(),
-    val muted: Boolean = false,
-)
-
 /** The database. It holds operations and what is needed to share them. Everything else is calculated. */
-class Store(context: Context, name: String? = "sekera.db") : SQLiteOpenHelper(context, name, null, 2) {
+class Store(context: Context, name: String? = "sekera.db") : SQLiteOpenHelper(context, name, null, 2), GroupStore {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE phone (device_key TEXT NOT NULL)")
@@ -62,11 +46,11 @@ class Store(context: Context, name: String? = "sekera.db") : SQLiteOpenHelper(co
         for ((id, me) in groups) db.add(StoredGroup(id, me, Nostr.newSecretKey(), signAgain(id, texts[id].orEmpty().toMap(), key)))
     }
 
-    val deviceKey: String by lazy { readableDatabase.deviceKey() }
+    override val deviceKey: String by lazy { readableDatabase.deviceKey() }
 
     private fun SQLiteDatabase.deviceKey() = rawQuery("SELECT device_key FROM phone", null).use { it.moveToFirst(); it.getString(0) }
 
-    fun load(): List<StoredGroup> {
+    override fun load(): List<StoredGroup> {
         val operations = readableDatabase.rawQuery("SELECT group_id, text, signature FROM operations", null)
             .use { it.map { getString(0) to SignedOperation(getString(1), getString(2)) } }.groupBy({ it.first }, { it.second })
         return readableDatabase.rawQuery("SELECT id, me, group_key, name, relays, muted FROM groups", null).use {
@@ -78,7 +62,7 @@ class Store(context: Context, name: String? = "sekera.db") : SQLiteOpenHelper(co
     }
 
     /** Adds what is new. Existing groups and operations stay as they are. */
-    fun add(groups: List<StoredGroup>) = inTransaction { db -> groups.forEach { db.add(it) } }
+    override fun add(groups: List<StoredGroup>) = inTransaction { db -> groups.forEach { db.add(it) } }
 
     private fun SQLiteDatabase.add(group: StoredGroup) {
         val row = ContentValues().apply {
@@ -94,12 +78,12 @@ class Store(context: Context, name: String? = "sekera.db") : SQLiteOpenHelper(co
         }
     }
 
-    fun setMe(group: String, member: String) = update(group) { put("me", member) }
+    override fun setMe(group: String, member: String) = update(group) { put("me", member) }
 
-    fun setMuted(group: String, muted: Boolean) = update(group) { put("muted", if (muted) 1 else 0) }
+    override fun setMuted(group: String, muted: Boolean) = update(group) { put("muted", if (muted) 1 else 0) }
 
     /** With a new key everything must be sent again. */
-    fun setAccess(group: String, key: String, relays: List<String>) = inTransaction { db ->
+    override fun setAccess(group: String, key: String, relays: List<String>) = inTransaction { db ->
         db.update("groups", ContentValues().apply { put("group_key", key); put("relays", relays.joinToString(" ")) }, "id = ?", arrayOf(group))
         db.delete("delivered", "group_id = ?", arrayOf(group))
         db.delete("progress", "group_id = ?", arrayOf(group))
@@ -109,14 +93,14 @@ class Store(context: Context, name: String? = "sekera.db") : SQLiteOpenHelper(co
         db.update("groups", ContentValues().apply(values), "id = ?", arrayOf(group))
     }
 
-    fun remove(group: String) = inTransaction { db -> db.delete("groups", "id = ?", arrayOf(group)) }
+    override fun remove(group: String) = inTransaction { db -> db.delete("groups", "id = ?", arrayOf(group)) }
 
-    fun delivered(group: String, relay: String? = null): Set<String> {
+    override fun delivered(group: String, relay: String?): Set<String> {
         val (where, values) = if (relay == null) "" to arrayOf(group) else " AND relay = ?" to arrayOf(group, relay)
         return readableDatabase.rawQuery("SELECT operation FROM delivered WHERE group_id = ?$where", values).use { it.map { getString(0) } }.toSet()
     }
 
-    fun setDelivered(group: String, relay: String, ids: Set<String>, replace: Boolean) = inTransaction { db ->
+    override fun setDelivered(group: String, relay: String, ids: Set<String>, replace: Boolean) = inTransaction { db ->
         if (replace) db.delete("delivered", "group_id = ? AND relay = ?", arrayOf(group, relay))
         for (id in ids) {
             val values = ContentValues().apply { put("group_id", group); put("relay", relay); put("operation", id) }
@@ -124,11 +108,11 @@ class Store(context: Context, name: String? = "sekera.db") : SQLiteOpenHelper(co
         }
     }
 
-    fun progress(group: String, relay: String): Progress =
+    override fun progress(group: String, relay: String): Progress =
         readableDatabase.rawQuery("SELECT read_until, full_check FROM progress WHERE group_id = ? AND relay = ?", arrayOf(group, relay))
             .use { it.map { Progress(getLong(0), getLong(1)) } }.firstOrNull() ?: Progress()
 
-    fun setProgress(group: String, relay: String, progress: Progress) = inTransaction { db ->
+    override fun setProgress(group: String, relay: String, progress: Progress) = inTransaction { db ->
         val values = ContentValues().apply {
             put("group_id", group); put("relay", relay); put("read_until", progress.readUntil); put("full_check", progress.lastFullCheck)
         }
@@ -146,24 +130,5 @@ class Store(context: Context, name: String? = "sekera.db") : SQLiteOpenHelper(co
         } finally {
             db.endTransaction()
         }
-    }
-}
-
-/**
- * Turns the unsigned operations of the first app version (ID to text) into signed ones of this phone.
- * Their order, times and meaning stay the same.
- */
-fun signAgain(group: String, texts: Map<String, String>, deviceKey: String): List<SignedOperation> {
-    val device = Nostr.publicKey(deviceKey)
-    val newIds = mutableMapOf<String, String>()
-    val sorted = texts.mapNotNull { (id, text) -> readOperation(id, text, group) }.sortedWith(compareBy({ it.clock }, { it.id }))
-    return sorted.mapIndexed { index, old ->
-        val change = when (val change = old.change) {
-            is Change.SetEntry -> change.copy(basedOn = change.basedOn?.let { newIds[it] ?: it })
-            is Change.DeleteEntry -> change.copy(basedOn = newIds[change.basedOn] ?: change.basedOn)
-            else -> change
-        }
-        val text = operationText(group, device, index + 1L, index + 1L, old.time, change)
-        SignedOperation(text, Nostr.sign(Nostr.hash(text), deviceKey)).also { newIds[old.id] = it.id }
     }
 }

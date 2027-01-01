@@ -25,6 +25,9 @@ public interface RelayConnection : Relay, AutoCloseable {
     public suspend fun listen(authors: Collection<String>, since: Long, onEvent: suspend (NostrEvent) -> Unit): Nothing
 }
 
+/** Connects in the background. Problems show up as [RelayException] on first use. */
+public expect fun openRelay(address: String): RelayConnection
+
 /** How far this phone has read on a relay. Times are in seconds. */
 public data class Progress(val readUntil: Long = 0, val lastFullCheck: Long = 0)
 

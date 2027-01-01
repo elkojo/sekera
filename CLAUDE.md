@@ -2,9 +2,9 @@
 
 A free and open source app for splitting group expenses. It has sharing and notifications, and nobody has to run a server. In Czech, "mít sekeru" (to have an axe) means to owe money.
 
-Revision R14, 2027-01-01. This file must keep the name `CLAUDE.md` so that Claude Code loads it. All other project documents use `_R00`, `_R01`, and so on.
+Revision R16, 2027-01-01. This file must keep the name `CLAUDE.md` so that Claude Code loads it. All other project documents use `_R00`, `_R01`, and so on.
 
-**Status:** Phases 1 to 3 are done: groups can be shared between phones. The owner tried sharing, notifications on GrapheneOS, and update files through Signal and WhatsApp on real phones, and all of it works (reported 2027-01-01). The relay test of Phase 0 runs until 2027-01-14, see `docs/Relay_Test_R00.md`. Early test versions are published on Zapstore, so that the owner can install them easily. CSV import and export exist since 0.4.0, automatic backup and Slovak since 0.5.0. Next: the rest of Phase 4.
+**Status:** Phases 1 to 3 are done: groups can be shared between phones. The owner tried sharing, notifications on GrapheneOS, and update files through Signal and WhatsApp on real phones, and all of it works (reported 2027-01-01). The relay test of Phase 0 runs until 2027-01-14, see `docs/Relay_Test_R00.md`. Early test versions are published on Zapstore, so that the owner can install them easily. CSV import and export exist since 0.4.0, automatic backup and Slovak since 0.5.0. The first version of the web app is published since 2027-01-01. It was not tried on a real iPhone yet. Next: editing groups and searching in the web app, and the rest of Phase 4.
 
 ## Decisions
 
@@ -16,7 +16,7 @@ Chosen by the owner on 2026-12-31. Do not reopen them without a new reason.
 | Android app ID | `io.github.elkojo.sekera`. It cannot change after the first release. |
 | Transport | Public Nostr relays, end-to-end encrypted. No server of our own. |
 | Signal, WhatsApp | Used to send invite links and encrypted update files through the Android share sheet. No automatic sync through them. |
-| Platforms | Android first, and it must work fully on GrapheneOS. Then a web app (PWA), for iPhone users and anyone who does not want to install an APK. |
+| Platforms | Android first, and it must work fully on GrapheneOS. Then a web app (PWA) for anyone, on every system: iPhone users, and people who neither want to install an APK nor have Zapstore. |
 | Sign-in | None needed. The app creates a key silently and the user types a name. Nostr users can link their profile with Amber. |
 | Notifications | Periodic check, with the interval chosen by each user. Instant delivery is an opt-in. |
 | Extras in v1 | Multiple currencies including satoshi, CSV import and export. No Splitwise import. |
@@ -67,7 +67,7 @@ Join a group, see balances, add and edit entries, mark as paid.
 
 ### Later, only if asked for
 
-The rolling list of ideas is `docs/Feature_Ideas_R05.md`, or its latest revision. Nothing in it is decided.
+The rolling list of ideas is `docs/Feature_Ideas_R06.md`, or its latest revision. Nothing in it is decided.
 
 Recurring expenses, receipt photos, categories and statistics, switching debt minimization off, UnifiedPush, Tor.
 
@@ -149,7 +149,7 @@ Rejected alternatives:
 
 ### Sharing
 
-- **Invite link:** `https://elkojo.github.io/sekera/#<data>`, holding the group secret, relays and group name. The part after `#` is not sent to the web host. The same data goes in the QR code. The page is `web/invite/index.html`. GitHub Actions publishes it after every change on `main`. The page opens the app through `sekera://join#<data>`.
+- **Invite link:** `https://elkojo.github.io/sekera/#<data>`, holding the group secret, relays and group name. The part after `#` is not sent to the web host. The same data goes in the QR code. The page is `web/invite/index.html`. GitHub Actions publishes it, together with the web app in `app/`, after every change on `main` that concerns them. So a push to `main` goes live. The page opens the app through `sekera://join#<data>`.
 - Anyone with the link can read and change the group. The app must say so when sharing it.
 - **Update file:** an encrypted file with the same signed events that go to relays. It is sent with `ACTION_SEND` and opened from Signal, WhatsApp, email or a file manager. Importing it twice must have no effect. This also works as sync when no relay is reachable.
 
@@ -174,7 +174,7 @@ Rejected alternatives:
 
 ### Web app
 
-- It is mainly for iPhones, and also for friends on Android who do not want to install an APK.
+- It is for anyone, not only for iPhones (the owner, 2027-01-01). Many people do not want to install an APK and do not have Zapstore. Test it in Chrome and Firefox on Android as well as in Safari.
 - It is a static page (such as GitHub Pages) with no server logic. The core is shared through Kotlin/JS.
 - iOS has no periodic background sync, so without push it updates only when opened.
 - Web push works on iOS only after the app is added to the Home Screen and the user has allowed it with a tap.
@@ -210,16 +210,21 @@ Rejected alternatives:
 - All texts exist in `values` (English), `values-cs` (Czech) and `values-sk` (Slovak). Change all three together, also on the page `web/invite`.
 - Nostr: [Quartz](https://github.com/vitorpamplona/quartz) (MIT), behind our own small interface so that it can be replaced.
   - Maven Central had 2.15.1 as its newest version on 2026-12-31, for Android, JVM, iOS, macOS and Linux, but not for the web.
-  - The app uses 2.15.1 from Maven Central. Web support must be decided in Phase 5.
+  - The app uses 2.15.1 from Maven Central. Quartz has no web version. In the browser, `nostr-tools` and the `noble` libraries do the same work (tested 2027-01-01, see `tasks/todo.md`).
   - Its Android variant needs native code, so tests that use keys or signatures run in `sync` or on a phone, not in the Android unit tests.
 - QR codes: ZXing, no Google services. Connections: OkHttp.
-- Web interface: a small HTML and TypeScript interface on top of the shared core. Compose for web is still Beta and needs Safari 18.2 or newer. Check again at Phase 5.
+- Web app: written in Kotlin with plain HTML elements, not in TypeScript, because it then uses `shared` directly. No framework.
+  - Texts come from the Android `strings.xml` files at build time. Texts only for the web are in `Texts.kt`, in all three languages.
+  - Names and notes are only ever set as text, never as HTML. The page also forbids foreign scripts (CSP).
+  - Data is in IndexedDB. Only one tab may be active, because two tabs would sign with the same numbers (`whenAlone`).
+  - The invite is removed from the address as soon as the page opens.
 
 ```
 core/      Pure Kotlin: operations, state, splits, balances, currencies, CSV (Phase 4). No I/O.
+shared/    What Android and the web app have in common: groups, syncing, news, the entry form.
 sync/      Encryption, relays, repair, invite links, update files.
 android/   Interface, database, WorkManager, notifications, share sheet, Amber.
-web/       Web app (Phase 5).
+web/       `web/app` is the web app (Phase 5).
            `web/invite` is the page behind invite links.
 tools/     Helper scripts, such as the relay test.
 ```
@@ -232,6 +237,8 @@ tools/     Helper scripts, such as the relay test.
 ./gradlew :core:jvmTest :core:jsNodeTest          # all core tests, on both platforms
 ./gradlew :core:jvmTest --tests '*MoneyTest*'     # one test class
 ./gradlew :sync:jvmTest                           # sync tests with fake relays
+./gradlew :sync:jsNodeTest :shared:jvmTest :shared:jsNodeTest
+./gradlew :web:site                               # invite page and web app, in web/app/build/site
 LIVE_RELAY=wss://nos.lol ./gradlew :sync:jvmTest --rerun   # the same, plus one test on a real relay
 ./gradlew :android:testDebugUnitTest :android:lintDebug
 ./gradlew :android:connectedDebugAndroidTest      # needs a phone or emulator set to English and US region
@@ -252,7 +259,7 @@ Finish a phase only when its check passes. Write the detailed plan for each phas
 | 2. Android, offline | Groups, entries, balances, history, backup | A whole trip can be tracked on one phone in flight mode |
 | 3. Sharing | Relays, invites, update files, notifications, removing access | Two phones agree after offline edits and after a relay loses data |
 | 4. Release v1 | Import, export, translations, publishing | Installed from Zapstore and from the APK, on GrapheneOS and on a stock Android phone |
-| 5. Web app | Static web app, push if the test succeeded | An iPhone joins an Android group and both show the same balances |
+| 5. Web app | Static web app, push if the test succeeded | An iPhone and an Android browser join a group of the Android app, and all show the same balances |
 
 ### Phase 0 tests
 
@@ -293,14 +300,14 @@ Sync tests use a fake relay that drops, repeats, delays and reorders events. A b
 ## Distribution
 
 - **Zapstore:** follow the owner's Zapstore playbook (see the global notes). The owner does the claim and publish steps. Never ask for keystores, passwords, `nsec` or `.env`.
-- **Every change for the owner is a new version:** raise `versionCode` by 1 and `versionName`, commit, push, then push the tag `vX.Y.Z`. GitHub Actions tests, builds, signs and attaches the APK. `zsp` said that Zapstore now picks up new GitHub releases by itself. Until that is seen to work, the owner runs `zsp publish`. For 0.3.0 nothing had happened 15 minutes after the release, then the owner published it by hand (two confirmations in Amber). The proof of ownership expires on 2028-12-30. Fixes raise the last number, new features the middle one.
+- **Every change for the owner is a new version:** raise `versionCode` by 1 and `versionName`, commit, push, then push the tag `vX.Y.Z`. GitHub Actions tests, builds, signs and attaches the APK. `zsp` said that Zapstore now picks up new GitHub releases by itself. Until that is seen to work, the owner runs `zsp publish`. For 0.3.0 nothing had happened 15 minutes after the release, then the owner published it by hand (two confirmations in Amber). The owner also ran it for 0.6.0, so automatic pickup is still unproven. The proof of ownership expires on 2028-12-30. Fixes raise the last number, new features the middle one.
 - Published data must stay readable. From the first published version on, every change of the database or the operation format needs a conversion and a test for it.
 - The release build is shrunk by R8 and holds only 64-bit ARM code. To try it on an emulator: `./gradlew :android:assembleRelease -Pabi=x86_64`. The debug build can hide problems that only shrinking causes.
 - **Direct APK:** the same signed APK file is attached to the GitHub Release, with its SHA-256 checksum. Always use the same signing key, otherwise Android refuses the update.
 - **Updates from within the app:** the app reads the version from the address that `releases/latest` forwards to, then downloads `Sekera-vX.Y.Z.apk` and its `.sha256`. Keep these file names, otherwise older versions cannot update. The checksum only finds broken downloads. The protection is Android's check of the signing key.
 - The README explains both ways to install, for people who have never installed an APK.
 - **Google developer verification:** the owner will not register. Google plans to extend verification to all apps on certified Android devices worldwide in 2027. Friends on stock Android will then need a one-time setup with a one-day wait before they can install or update the app.
-  - The README and `docs/Instalace_R00.md` (Czech, or its latest revision) explain this setup. Change both together. Offer the web app there once it exists.
+  - The README and `docs/Instalace_R01.md` (Czech, or its latest revision) explain this setup. Change both together. Both also offer the web app.
   - Read on 2027-01-01: Google names no exact worldwide date. Updates fail if the setup is off or was only allowed for 7 days. Installing with ADB stays free. The steps were not tried on a phone yet.
   - GrapheneOS is probably not affected, but I found no official statement.
 

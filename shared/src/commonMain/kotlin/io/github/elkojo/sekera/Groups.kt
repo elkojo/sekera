@@ -62,8 +62,8 @@ class Group(stored: StoredGroup, val device: String) {
     fun invite() = Invite(id, key, state.relays.filter(::isRelayAddress).take(MAX_RELAYS).ifEmpty { relays }, name)
 }
 
-/** All groups on this phone. The only place that changes them. */
-class Groups(private val store: Store, private val io: CoroutineDispatcher = Dispatchers.IO) : SyncStore {
+/** All groups on this device. The only place that changes them. */
+class Groups(private val store: GroupStore, private val io: CoroutineDispatcher = Dispatchers.Default) : SyncStore {
     private val writing = Mutex()
     private val current = MutableStateFlow<Map<String, Group>?>(null)
 
@@ -95,7 +95,7 @@ class Groups(private val store: Store, private val io: CoroutineDispatcher = Dis
         val user = me ?: group?.me
         // Tell the others whose phone this is, once the members exist.
         val phone = listOf(Change.SetPhone(user)).filter { announce || user != group?.state?.devices?.get(group.device) }
-        val operations = SignedOperation.create(id, group?.operations.orEmpty(), changes(group) + phone, store.deviceKey, System.currentTimeMillis())
+        val operations = SignedOperation.create(id, group?.operations.orEmpty(), changes(group) + phone, store.deviceKey, currentTime())
         store.add(listOf(StoredGroup(id, user, group?.key ?: Nostr.newSecretKey(), operations)))
     }
 
@@ -146,7 +146,7 @@ class Groups(private val store: Store, private val io: CoroutineDispatcher = Dis
 
     suspend fun updateFile(group: String): String = withContext(io) {
         val stored = store.load().single { it.id == group }
-        UpdateFile.write(stored.operations, stored.key, System.currentTimeMillis() / 1000)
+        UpdateFile.write(stored.operations, stored.key, currentTime() / 1000)
     }
 
     /** Adds what is new in an update file. Returns the groups it belongs to: none if this phone cannot read it. */
@@ -184,6 +184,7 @@ class Groups(private val store: Store, private val io: CoroutineDispatcher = Dis
     private suspend fun write(work: () -> Unit) = withContext(io) {
         writing.withLock {
             work()
+            store.flush()
             val device = Nostr.publicKey(store.deviceKey)
             current.value = store.load().associate { it.id to Group(it, device) }
         }
@@ -220,6 +221,11 @@ class Groups(private val store: Store, private val io: CoroutineDispatcher = Dis
         ifStillHere(group) { store.setProgress(group, relay, progress) }
 
     private suspend fun ifStillHere(group: String, work: () -> Unit) = withContext(io) {
-        writing.withLock { if (group in current.value.orEmpty()) work() }
+        writing.withLock {
+            if (group in current.value.orEmpty()) {
+                work()
+                store.flush()
+            }
+        }
     }
 }
