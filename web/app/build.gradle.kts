@@ -55,6 +55,7 @@ kotlin {
             dependencies {
                 implementation(project(":shared"))
                 implementation(libs.serialization.json)
+                implementation(npm("qr", libs.versions.qr.get()))
             }
         }
     }
@@ -75,11 +76,11 @@ tasks.register<Sync>("site") {
         // A new version of any file gives the offline copy a new name, so that browsers fetch all of them again.
         val folder = destinationDir.resolve("app")
         // The libraries inside app.js ask for their licence to be included.
-        val libraries = listOf("nostr-tools", "@noble/curves", "@noble/hashes", "@noble/ciphers", "@scure/base")
+        val libraries = listOf("nostr-tools/LICENSE", "@noble/curves/LICENSE", "@noble/hashes/LICENSE", "@noble/ciphers/LICENSE", "@scure/base/LICENSE", "qr/LICENSE-MIT")
         folder.resolve("licenses.txt").writeText(
             "Sekera: GPL-3.0, https://github.com/elkojo/sekera\n\n" +
-                "Kotlin, kotlinx.coroutines, kotlinx.serialization: Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0\n\n" +
-                libraries.joinToString("\n") { "== $it\n\n" + modules.get().file("$it/LICENSE").asFile.readText() },
+                "Kotlin, kotlinx.coroutines, kotlinx.serialization, Material icons: Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0\n\n" +
+                libraries.joinToString("\n") { "== ${it.substringBeforeLast('/')}\n\n" + modules.get().file(it).asFile.readText() },
         )
         val digest = MessageDigest.getInstance("SHA-256")
         folder.walk().filter { it.isFile }.sortedBy { it.path }.forEach { digest.update(it.readBytes()) }

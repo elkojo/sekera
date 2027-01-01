@@ -2,9 +2,9 @@
 
 A free and open source app for splitting group expenses. It has sharing and notifications, and nobody has to run a server. In Czech, "mít sekeru" (to have an axe) means to owe money.
 
-Revision R19, 2027-01-01. This file must keep the name `CLAUDE.md` so that Claude Code loads it. All other project documents use `_R00`, `_R01`, and so on.
+Revision R20, 2027-01-01. This file must keep the name `CLAUDE.md` so that Claude Code loads it. All other project documents use `_R00`, `_R01`, and so on.
 
-**Status:** Phases 1 to 3 are done: groups can be shared between phones. The owner tried sharing, notifications on GrapheneOS, and update files through Signal and WhatsApp on real phones, and all of it works (reported 2027-01-01). The relay test of Phase 0 runs until 2027-01-14, see `docs/Relay_Test_R00.md`. Early test versions are published on Zapstore, so that the owner can install them easily. CSV import and export exist since 0.4.0, automatic backup and Slovak since 0.5.0. The first version of the web app is published since 2027-01-01. It was not tried on a real iPhone yet. Next: a QR code for invites in the web app, then its change history, and the rest of Phase 4.
+**Status:** Phases 1 to 3 are done: groups can be shared between phones. The owner tried sharing, notifications on GrapheneOS, and update files through Signal and WhatsApp on real phones, and all of it works (reported 2027-01-01). The relay test of Phase 0 runs until 2027-01-14, see `docs/Relay_Test_R00.md`. Early test versions are published on Zapstore, so that the owner can install them easily. CSV import and export exist since 0.4.0, automatic backup and Slovak since 0.5.0. The first version of the web app is published since 2027-01-01. The owner tried it together with the Android app on real devices on 2027-01-01, and it works. It was not tried on a real iPhone yet. Next: the change history in the web app, and the rest of Phase 4.
 
 ## Decisions
 
@@ -67,7 +67,7 @@ Join a group, see balances, add and edit entries, mark as paid.
 
 ### Later, only if asked for
 
-The rolling list of ideas is `docs/Feature_Ideas_R08.md`, or its latest revision. Nothing in it is decided.
+The rolling list of ideas is `docs/Feature_Ideas_R09.md`, or its latest revision. Nothing in it is decided.
 
 Recurring expenses, receipt photos, categories and statistics, switching debt minimization off, UnifiedPush, Tor.
 
@@ -212,7 +212,7 @@ Rejected alternatives:
   - Maven Central had 2.15.1 as its newest version on 2026-12-31, for Android, JVM, iOS, macOS and Linux, but not for the web.
   - The app uses 2.15.1 from Maven Central. Quartz has no web version. In the browser, `nostr-tools` and the `noble` libraries do the same work (tested 2027-01-01, see `tasks/todo.md`).
   - Its Android variant needs native code, so tests that use keys or signatures run in `sync` or on a phone, not in the Android unit tests.
-- QR codes: ZXing, no Google services. Connections: OkHttp.
+- QR codes: ZXing, no Google services. The web app draws them with the small library `qr`. Always dark on white, also in the dark design. After a change of an npm library, run `./gradlew kotlinUpgradeYarnLock` first, on its own. Connections: OkHttp.
 - Web app: written in Kotlin with plain HTML elements, not in TypeScript, because it then uses `shared` directly. No framework.
   - Texts come from the Android `strings.xml` files at build time. Texts only for the web are in `Texts.kt`, in all three languages.
   - Names and notes are only ever set as text, never as HTML. The page also forbids foreign scripts (CSP).

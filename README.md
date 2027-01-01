@@ -27,7 +27,7 @@ Split shared expenses with friends: a trip, a flat, a party. Free and open sourc
 
 Nothing to install, for iPhones, computers and everybody else: open the invite link that a friend sent you and choose "Continue in the browser". The web app is at [sekera.app/app](https://sekera.app/app/).
 
-- It can create and join groups, show entries and balances, add, change, delete and search entries, mark debts as paid, and edit a group and its people. The change history, backup and notifications exist only in the Android app for now.
+- It can create groups, invite with a link or QR code, join groups, show entries and balances, add, change, delete and search entries, mark debts as paid, and edit a group and its people. The change history, backup and notifications exist only in the Android app for now.
 - It works offline. Changes by others arrive only while the page is open.
 - Your browser keeps the data and may delete it. Keep the invite link: it brings a group back, except for changes that were not sent yet. A group that you created and never shared exists only in your browser.
 - **iPhone and iPad:** first open the address above in Safari and add it to the Home Screen (Share, Add to Home Screen). Open Sekera from there, tap Join and paste the invite link, or create a group there. The Home Screen app does not see groups that you joined in Safari.

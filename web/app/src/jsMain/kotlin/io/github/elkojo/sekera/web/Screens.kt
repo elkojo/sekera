@@ -150,7 +150,7 @@ fun App.whoAreYou(group: Group, no: String, then: () -> Unit) = whoAreYou(group,
 fun HTMLElement.groupScreen(app: App, group: Group, balances: Boolean) {
     val currency = group.currency
     top(app, group.name, "") {
-        if (group.currency != null) iconButton("\u270E", t("edit_group")) { app.open("/g/${group.id}/edit") }
+        if (group.currency != null) iconButton("", t("edit_group")) { app.open("/g/${group.id}/edit") }.icon(PENCIL)
         if (!group.lostAccess && (group.shared || currency != null)) button(t("share_group"), "plain") { share(app, group) }
     }
     add("div", "tabs") {
@@ -208,9 +208,10 @@ private fun share(app: App, group: Group): Unit = if (group.shared) invite(group
 }
 
 private fun invite(group: Group) = dialog(t("share_group")) { close ->
-    add("p", text = t("invite_warning"))
-    add("p", "soft small", t("web_storage"))
     val link = group.invite().link(INVITE_PAGE)
+    add("p", text = t("invite_warning"))
+    qrCode(link, t("qr_code"))
+    add("p", "soft small", t("web_storage"))
     val navigator = window.navigator.asDynamic()
     add("div", "end-buttons") {
         button(t("cancel"), "plain") { close() }
