@@ -167,7 +167,10 @@ class Groups(private val store: GroupStore, private val io: CoroutineDispatcher 
         write {
             val new = groups.mapNotNull { group ->
                 when (group) {
-                    is BackupGroup.Signed -> group.group.also { g -> require(g.operations.all { it.verified(g.id) != null }) }
+                    is BackupGroup.Signed -> group.group.also { g ->
+                        Nostr.publicKey(g.key) // throws if it is not a key
+                        require(g.operations.all { it.verified(g.id) != null })
+                    }
                     is BackupGroup.Unsigned -> {
                         require(group.texts.all { (id, text) -> Nostr.hash(text) == id && readOperation(id, text, group.id) != null })
                         // If the group is here, it was converted already and contains everything.

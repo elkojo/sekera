@@ -60,6 +60,13 @@ class StorageTest {
         assertNotEquals(expected.operations.first().device, added.device)
     }
 
+    /** Same file as in BackupTest. Android has its own cryptography, so it is tried here too. */
+    @Test
+    fun passwordsWithAccentsWorkOnPhones() = runBlocking {
+        val file = java.util.Base64.getDecoder().decode("U0VLRVJBMgod7868PmqI7sPQUYecS9/cRV8SfZdXp1gMkdW39G5ojPK+mUoO0Aj6prOZcFgpKNhnrjvQZ4nCqc8DFhPWe19XwgoP3RzrFRjcOllqlIPeqv4e7hIAVBu5GV5+W6AdKbuwsgQG0Vw/XkDK+f8X1t6+V5r2YnFa72XONZiMmDcPN09XsUCGt5haMpNjfAeWeJQ2hSq6MGH0VSuPTLpCUBhPf3lSZFZMxccOto8ts5ikQcItrocq")
+        assertEquals("g", (Backup.read(file, "Heslo ř 🪓").single() as BackupGroup.Signed).group.id)
+    }
+
     @Test
     fun damagedOperationsAreNotImported() = runBlocking {
         val groups = Groups(open(names[0])).apply { load() }

@@ -55,6 +55,7 @@ fun HTMLElement.listScreen(app: App, groups: Collection<Group>) {
         }
     }
     add("main") {
+        button(t("backup"), "wide") { app.open("/backup") }
         add("label", "field") {
             add("span", text = t("language"))
             select(t("language"), listOf("" to t("theme_system")) + Texts.names, Texts.chosen) { Texts.chosen = it; app.draw() }
@@ -69,11 +70,11 @@ fun HTMLElement.listScreen(app: App, groups: Collection<Group>) {
 }
 
 /** On iPhones an app on the Home Screen has its own storage, apart from Safari. */
-fun iosBrowser(): Boolean {
-    val navigator = window.navigator.asDynamic()
-    val apple = Regex("iPhone|iPad|iPod").containsMatchIn(window.navigator.userAgent) || (window.navigator.platform == "MacIntel" && navigator.maxTouchPoints as Int > 1)
-    return apple && navigator.standalone != true
-}
+fun iosBrowser(): Boolean = appleDevice() && window.navigator.asDynamic().standalone != true
+
+/** An iPhone or iPad. */
+fun appleDevice(): Boolean = Regex("iPhone|iPad|iPod").containsMatchIn(window.navigator.userAgent) ||
+    (window.navigator.platform == "MacIntel" && window.navigator.asDynamic().maxTouchPoints as Int > 1)
 
 /** Browsers may then keep the data when space is short. Not all of them have this. */
 fun keepStorage() {
@@ -169,6 +170,7 @@ fun HTMLElement.groupScreen(app: App, group: Group, balances: Boolean) {
         if (!group.shared) add("div", "note") {
             add("p", text = t("web_only_here"))
             button(t("share_group"), "main") { share(app, group) }
+            button(t("backup"), "plain") { app.open("/backup") }
         }
         if (group.state.needsUpdate) add("p", "bad", t("needs_update"))
         if (group.state.incomplete.isNotEmpty()) add("p", "bad", t("incomplete", group.state.incomplete.size))
@@ -184,6 +186,7 @@ fun HTMLElement.groupScreen(app: App, group: Group, balances: Boolean) {
             button(t("sync_now"), "plain") {
                 app.scope.launch { toast(t(if (app.syncer.sync(setOf(group.id))) "up_to_date" else "no_connection")) }
             }
+            if (!group.lostAccess && currency != null) button(t("update_file"), "plain") { updateFile(app, group) }
         }
         if (!balances && deletedEntries(group).isNotEmpty()) button(t("deleted_entries"), "plain") { app.open("/g/${group.id}/deleted") }
         button(t("web_remove"), "plain bad") {

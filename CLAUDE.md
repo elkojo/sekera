@@ -2,9 +2,9 @@
 
 A free and open source app for splitting group expenses. It has sharing and notifications, and nobody has to run a server. In Czech, "mít sekeru" (to have an axe) means to owe money.
 
-Revision R21, 2027-01-01. This file must keep the name `CLAUDE.md` so that Claude Code loads it. All other project documents use `_R00`, `_R01`, and so on.
+Revision R22, 2027-01-01. This file must keep the name `CLAUDE.md` so that Claude Code loads it. All other project documents use `_R00`, `_R01`, and so on.
 
-**Status:** Phases 1 to 3 are done: groups can be shared between phones. The owner tried sharing, notifications on GrapheneOS, and update files through Signal and WhatsApp on real phones, and all of it works (reported 2027-01-01). The relay test of Phase 0 runs until 2027-01-14, see `docs/Relay_Test_R00.md`. Early test versions are published on Zapstore, so that the owner can install them easily. CSV import and export exist since 0.4.0, automatic backup and Slovak since 0.5.0. The first version of the web app is published since 2027-01-01. The owner tried it together with the Android app on real devices on 2027-01-01, and it works. It was not tried on a real iPhone yet. Next: exchange rates, CSV, backup and update files in the web app, and the rest of Phase 4.
+**Status:** Phases 1 to 3 are done: groups can be shared between phones. The owner tried sharing, notifications on GrapheneOS, and update files through Signal and WhatsApp on real phones, and all of it works (reported 2027-01-01). The relay test of Phase 0 runs until 2027-01-14, see `docs/Relay_Test_R00.md`. Early test versions are published on Zapstore, so that the owner can install them easily. CSV import and export exist since 0.4.0, automatic backup and Slovak since 0.5.0. The first version of the web app is published since 2027-01-01. The owner tried it together with the Android app on real devices on 2027-01-01, and it works. It was not tried on a real iPhone yet. Backup and update files work in the web app too. Next: exchange rates and CSV in the web app, and the rest of Phase 4.
 
 ## Decisions
 
@@ -67,7 +67,7 @@ Join a group, see balances, add and edit entries, mark as paid.
 
 ### Later, only if asked for
 
-The rolling list of ideas is `docs/Feature_Ideas_R10.md`, or its latest revision. Nothing in it is decided.
+The rolling list of ideas is `docs/Feature_Ideas_R11.md`, or its latest revision. Nothing in it is decided.
 
 Recurring expenses, receipt photos, categories and statistics, switching debt minimization off, UnifiedPush, Tor.
 
@@ -194,7 +194,7 @@ Rejected alternatives:
 - Android: Jetpack Compose, the built-in SQLite, WorkManager (from Phase 3). The database only stores operations, so no database library is needed.
 - Compose stays at BOM 2026.09.00 until Android SDK 37.1 or newer is installed.
 - Operations are stored as the exact text that was hashed. Never write that text again from a decoded operation, because the ID would change. The format is fixed by a test in `core`.
-- Backup file with a password: AES-256-GCM, key from the password through PBKDF2-HMAC-SHA256 with 600,000 rounds. Without a password: plain text, and the screen says what that means.
+- Backup file with a password: AES-256-GCM, key from the password through PBKDF2-HMAC-SHA256 with 600,000 rounds. Without a password: plain text, and the screen says what that means. The format is in `shared`, so that both apps read the same files. A test holds a file written by 0.6.1, which must always stay readable.
 - The text size is set in `MainActivity.attachBaseContext`, because a Compose setting would not reach dialogs and menus.
 - `Choice` turns into separate chips when a text does not fit. Use it instead of segmented buttons.
 - Automatic backup: `AutoBackup` writes into a folder chosen through Android's file picker. It reads the new file again before it deletes old ones, and deletes only files with this phone's own name pattern. An empty backup is never written. If it fails, the list of groups says so.
@@ -217,6 +217,7 @@ Rejected alternatives:
   - Texts come from the Android `strings.xml` files at build time. Texts only for the web are in `Texts.kt`, in all three languages.
   - Names and notes are only ever set as text, never as HTML. The page also forbids foreign scripts (CSP).
   - Data is in IndexedDB. Only one tab may be active, because two tabs would sign with the same numbers (`whenAlone`).
+  - Files go out through the share window if the browser takes them, otherwise as a download. Chrome takes no `.sekera` files. Any file chosen is recognised by its content, no matter which button was used.
   - The invite is removed from the address as soon as the page opens.
 - `GroupForm.changes` records only what the user changed in the form. Recording the whole form would undo what others changed in the meantime.
 
@@ -308,7 +309,7 @@ Sync tests use a fake relay that drops, repeats, delays and reorders events. A b
 - **Updates from within the app:** the app reads the version from the address that `releases/latest` forwards to, then downloads `Sekera-vX.Y.Z.apk` and its `.sha256`. Keep these file names, otherwise older versions cannot update. The checksum only finds broken downloads. The protection is Android's check of the signing key.
 - The README explains both ways to install, for people who have never installed an APK.
 - **Google developer verification:** the owner will not register. Google plans to extend verification to all apps on certified Android devices worldwide in 2027. Friends on stock Android will then need a one-time setup with a one-day wait before they can install or update the app.
-  - The README and `docs/Instalace_R05.md` (Czech, or its latest revision) explain this setup. Change both together. Both also offer the web app.
+  - The README and `docs/Instalace_R06.md` (Czech, or its latest revision) explain this setup. Change both together. Both also offer the web app.
   - Read on 2027-01-01: Google names no exact worldwide date. Updates fail if the setup is off or was only allowed for 7 days. Installing with ADB stays free. The steps were not tried on a phone yet.
   - GrapheneOS is probably not affected, but I found no official statement.
 

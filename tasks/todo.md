@@ -192,7 +192,8 @@ Result of 2027-01-01, in a separate copy, with an invented group: `sync` runs in
 - [x] Create a group
 - [x] Show the QR code of an invite, and a better pencil
 - [x] Change history, restoring deleted entries, "Why this balance?"
-- [ ] Next: exchange rates, CSV, backup, update files (see `docs/Feature_Ideas_R10.md`)
+- [x] Backup and update files. The backup format moved from `android` to `shared`, unchanged.
+- [ ] Next: exchange rates, CSV (see `docs/Feature_Ideas_R11.md`)
 - [x] Android 0.6.1: invites use sekera.app, and saving "Edit group" no longer undoes what others changed while the form was open
 
 Checked: 19 phone tests, unit tests, lint and the shrunk Android build. Two Chrome profiles over the real relays: an entry arrived in 0.3 s, and one made offline arrived later. The main steps also in Firefox and WebKit, the engine of Safari.

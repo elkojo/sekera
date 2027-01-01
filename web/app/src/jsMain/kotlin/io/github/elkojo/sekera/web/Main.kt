@@ -208,6 +208,7 @@ class App(val groups: Groups, val scope: CoroutineScope, var invite: String?) {
         root.textContent = ""
         when {
             path[0] == "join" -> { typing = true; root.joinScreen(this) }
+            path[0] == "backup" -> { typing = true; root.backupScreen(this) }
             path[0] == "new" -> { typing = true; GroupEditScreen(this, null, root) }
             path[0] == "g" && group != null -> when (path.getOrNull(2)) {
                 "history" -> root.historyScreen(this, group, path.getOrElse(3) { "" })
