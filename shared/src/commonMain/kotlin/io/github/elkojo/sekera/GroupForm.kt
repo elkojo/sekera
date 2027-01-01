@@ -52,6 +52,9 @@ data class GroupForm(val name: String, val currency: Currency, val members: List
     companion object {
         const val MAX_NAME = 100
 
+        /** Two empty lines, the first one for the user. */
+        fun new() = List(2) { MemberForm(randomId()) }.let { GroupForm("", Currency.of("EUR")!!, it, it.first().id) }
+
         fun edit(group: Group) = GroupForm(
             group.state.name, group.currency!!, group.state.members.values.sortedBy { it.name.lowercase() }.map(::MemberForm), group.me,
         )

@@ -53,6 +53,18 @@ class GroupFormTest {
     }
 
     @Test
+    fun newGroup() {
+        val start = GroupForm.new()
+        assertFalse(start.valid)
+        assertFalse(start.copy(name = "Alps").valid)
+        val me = start.members.first().id
+        val form = start.copy(name = " Alps ").with(me) { copy(name = "Anna") }
+        assertTrue(form.valid)
+        assertEquals(listOf(Change.SetGroup("Alps", "EUR"), Change.SetMember(Member(me, "Anna"))), form.changes(start, null))
+        assertEquals(me, form.user)
+    }
+
+    @Test
     fun nameAndWeightAreChecked() {
         val start = GroupForm.edit(group())
         assertFalse(start.copy(name = " ").valid)

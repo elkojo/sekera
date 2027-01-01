@@ -473,7 +473,7 @@ private class GroupDraft(group: Group?, val from: NewGroup?) : ViewModel() {
     val start = when {
         group != null -> GroupForm.edit(group)
         from != null -> GroupForm("", from.currency, from.members.map(::MemberForm), from.me)
-        else -> List(2) { MemberForm(randomId()) }.let { GroupForm("", Currency.of("EUR")!!, it, it.first().id) }
+        else -> GroupForm.new()
     }
     var form by mutableStateOf(start)
 }

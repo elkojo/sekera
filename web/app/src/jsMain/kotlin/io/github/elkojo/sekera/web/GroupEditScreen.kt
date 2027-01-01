@@ -3,16 +3,18 @@ package io.github.elkojo.sekera.web
 import io.github.elkojo.sekera.Group
 import io.github.elkojo.sekera.GroupForm
 import io.github.elkojo.sekera.MemberForm
+import io.github.elkojo.sekera.randomId
 import org.w3c.dom.HTMLButtonElement
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.HTMLInputElement
 import sekera.core.Currency
 
-/** Name, currency and people of a group. The rules are in [GroupForm], which the Android app uses as well. */
-class GroupEditScreen(private val app: App, private val group: Group, private val root: HTMLElement) {
-    private val start = GroupForm.edit(group)
+/** Name, currency and people of a group, or of a new one if [group] is null. The rules are in [GroupForm], which the Android app uses as well. */
+class GroupEditScreen(private val app: App, private val group: Group?, private val root: HTMLElement) {
+    private val start = if (group == null) GroupForm.new() else GroupForm.edit(group)
     private var form = start
-    private val parent = "/g/${group.id}"
+    private val parent = if (group == null) "" else "/g/${group.id}"
+    private val currencyFixed = group != null && GroupForm.isCurrencyFixed(group)
     private lateinit var saveButton: HTMLButtonElement
 
     init {
@@ -27,17 +29,18 @@ class GroupEditScreen(private val app: App, private val group: Group, private va
 
     private fun draw() {
         root.textContent = ""
-        root.top(app, t("edit_group"), parent) { saveButton = button(t("save"), "main") { save() } }
+        root.top(app, t(if (group == null) "new_group" else "edit_group"), parent) { saveButton = button(t("save"), "main") { save() } }
         saveButton.disabled = !form.valid
         root.add("main") {
+            if (group == null && iosBrowser()) add("p", "note", t("web_ios_new"))
             input(t("group_name"), form.name) { set { copy(name = it) } }.maxLength = GroupForm.MAX_NAME
             add("label", "field") {
                 add("span", text = t("group_currency"))
                 val codes = (listOf("CZK", "EUR", "SAT", "USD", "PLN") + Currency.all.map { it.code }.sorted()).distinct()
                 select(t("group_currency"), codes.map { it to "$it  ${currencyName(it)}" }, form.currency.code) { set { copy(currency = Currency.of(it)!!) } }
-                    .disabled = GroupForm.isCurrencyFixed(group)
+                    .disabled = currencyFixed
             }
-            if (GroupForm.isCurrencyFixed(group)) add("p", "soft small", t("currency_fixed"))
+            if (currencyFixed) add("p", "soft small", t("currency_fixed"))
             add("h2", text = t("members"))
             add("p", "soft small", t("weight_help"))
             form.members.forEach { person(it) }
@@ -57,7 +60,7 @@ class GroupEditScreen(private val app: App, private val group: Group, private va
         me.onchange = { set { copy(me = member.id) } }
         input(t("member_name"), member.name) { set { with(member.id) { copy(name = it) } } }.maxLength = GroupForm.MAX_NAME
         input(t("weight"), member.weight, mode = "numeric") { set { with(member.id) { copy(weight = it) } } }.maxLength = 4
-        if (member.id in group.state.members) add("label", "active") {
+        if (group != null && member.id in group.state.members) add("label", "active") {
             val active = input(null, "", "checkbox") {}
             active.checked = member.active
             active.onchange = { set { with(member.id) { copy(active = active.checked) } } }
@@ -67,6 +70,15 @@ class GroupEditScreen(private val app: App, private val group: Group, private va
 
     private fun save() {
         if (!form.valid) return
+        if (group == null) {
+            val id = randomId()
+            app.change(id, form.changes(start, null), form.user) {
+                keepStorage()
+                app.unsaved = { false }
+                app.replace("/g/$id")
+            }
+            return
+        }
         // Others may have changed the group while this form was open.
         val changes = form.changes(start, app.groups.all.value?.get(group.id) ?: group)
         val me = form.user

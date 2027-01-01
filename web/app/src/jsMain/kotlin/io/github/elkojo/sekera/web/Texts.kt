@@ -10,9 +10,9 @@ import kotlin.js.Date
 /** Texts that only the web app needs: English, Czech, Slovak. All others come from the Android app. */
 private val webTexts = mapOf(
     "web_no_groups" to listOf(
-        "No groups yet. Open an invite link that a friend sent you, or paste it under \"Join\". New groups are created in the Android app for now.",
-        "Zatím žádné skupiny. Otevřete odkaz s pozvánkou od kamaráda, nebo ho vložte přes „Přidat se“. Nové skupiny se zatím zakládají v aplikaci pro Android.",
-        "Zatiaľ žiadne skupiny. Otvorte odkaz s pozvánkou od kamaráta, alebo ho vložte cez „Pridať sa“. Nové skupiny sa zatiaľ zakladajú v aplikácii pre Android.",
+        "No groups yet. Create one, open an invite link that a friend sent you, or paste it under \"Join\".",
+        "Zatím žádné skupiny. Založte novou, otevřete odkaz s pozvánkou od kamaráda, nebo ho vložte přes „Přidat se“.",
+        "Zatiaľ žiadne skupiny. Založte novú, otvorte odkaz s pozvánkou od kamaráta, alebo ho vložte cez „Pridať sa“.",
     ),
     "web_join_help" to listOf("Paste the invite link.", "Vložte odkaz s pozvánkou.", "Vložte odkaz s pozvánkou."),
     "web_storage" to listOf(
@@ -27,6 +27,21 @@ private val webTexts = mapOf(
         "On an iPhone or iPad: first add Sekera to the Home Screen (Share, Add to Home Screen), open it from there, and paste the invite link. The Home Screen app does not see groups that you joined in Safari.",
         "Na iPhonu a iPadu: nejdřív si Sekeru přidejte na plochu (Sdílet, Přidat na plochu), otevřete ji odtud a vložte odkaz s pozvánkou. Aplikace na ploše nevidí skupiny, ke kterým jste se přidali v Safari.",
         "Na iPhone a iPade: najprv si Sekeru pridajte na plochu (Zdieľať, Pridať na plochu), otvorte ju odtiaľ a vložte odkaz s pozvánkou. Aplikácia na ploche nevidí skupiny, ku ktorým ste sa pridali v Safari.",
+    ),
+    "web_ios_new" to listOf(
+        "On an iPhone or iPad: first add Sekera to the Home Screen (Share, Add to Home Screen) and create the group there. The Home Screen app does not see groups from Safari.",
+        "Na iPhonu a iPadu: nejdřív si Sekeru přidejte na plochu (Sdílet, Přidat na plochu) a skupinu založte tam. Aplikace na ploše nevidí skupiny ze Safari.",
+        "Na iPhone a iPade: najprv si Sekeru pridajte na plochu (Zdieľať, Pridať na plochu) a skupinu založte tam. Aplikácia na ploche nevidí skupiny zo Safari.",
+    ),
+    "web_only_here" to listOf(
+        "This group is only in this browser. If the browser deletes its data, the group is lost. Once you share it, the invite link can bring it back.",
+        "Tato skupina je jen v tomto prohlížeči. Když prohlížeč smaže svá data, skupina se ztratí. Jakmile ji začnete sdílet, vrátí ji zpět odkaz s pozvánkou.",
+        "Táto skupina je len v tomto prehliadači. Keď prehliadač zmaže svoje údaje, skupina sa stratí. Keď ju začnete zdieľať, vráti ju späť odkaz s pozvánkou.",
+    ),
+    "web_remove_only_copy" to listOf(
+        "This is the only copy of the group. Remove it with all its entries for good?",
+        "Toto je jediná kopie skupiny. Smazat ji natrvalo i se všemi položkami?",
+        "Toto je jediná kópia skupiny. Zmazať ju natrvalo aj so všetkými položkami?",
     ),
     "web_elsewhere" to listOf("Sekera is open in another tab or window.", "Sekera je otevřená v jiné kartě nebo okně.", "Sekera je otvorená na inej karte alebo v inom okne."),
     "web_use_here" to listOf("Use it here", "Použít tady", "Použiť tu"),

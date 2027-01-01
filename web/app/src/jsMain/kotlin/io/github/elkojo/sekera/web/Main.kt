@@ -205,6 +205,7 @@ class App(val groups: Groups, val scope: CoroutineScope, var invite: String?) {
         root.textContent = ""
         when {
             path[0] == "join" -> { typing = true; root.joinScreen(this) }
+            path[0] == "new" -> { typing = true; GroupEditScreen(this, null, root) }
             path[0] == "g" && group != null -> when (path.getOrNull(2)) {
                 "new", "entry" -> { typing = true; EntryScreen(this, group, root, path.getOrNull(3), query) }
                 "edit" if group.currency != null -> { typing = true; GroupEditScreen(this, group, root) }

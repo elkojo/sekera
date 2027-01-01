@@ -1,5 +1,6 @@
 package io.github.elkojo.sekera.web
 
+import io.github.elkojo.sekera.DEFAULT_RELAYS
 import io.github.elkojo.sekera.EntryFilter
 import io.github.elkojo.sekera.EntryForm
 import io.github.elkojo.sekera.Group
@@ -44,6 +45,7 @@ fun HTMLElement.top(app: App, title: String, parent: String?, tagline: String? =
 fun HTMLElement.listScreen(app: App, groups: Collection<Group>) {
     top(app, "Sekera", null, t("tagline")) { button(t("join_group"), "tint") { app.open("/join") } }
     if (groups.isEmpty()) add("main") { add("p", text = t("web_no_groups")) }
+    button("+  " + t("new_group"), "add") { app.open("/new") }
     for (group in groups.sortedByDescending { it.lastChange }) {
         add("button", "row") {
             onclick = { app.open("/g/${group.id}") }
@@ -67,10 +69,15 @@ fun HTMLElement.listScreen(app: App, groups: Collection<Group>) {
 }
 
 /** On iPhones an app on the Home Screen has its own storage, apart from Safari. */
-private fun iosBrowser(): Boolean {
+fun iosBrowser(): Boolean {
     val navigator = window.navigator.asDynamic()
     val apple = Regex("iPhone|iPad|iPod").containsMatchIn(window.navigator.userAgent) || (window.navigator.platform == "MacIntel" && navigator.maxTouchPoints as Int > 1)
     return apple && navigator.standalone != true
+}
+
+/** Browsers may then keep the data when space is short. Not all of them have this. */
+fun keepStorage() {
+    runCatching { window.navigator.asDynamic().storage.persist() }
 }
 
 fun HTMLElement.joinScreen(app: App) {
@@ -94,8 +101,7 @@ fun HTMLElement.joinScreen(app: App) {
                 app.scope.launch {
                     app.groups.join(invite)
                     app.invite = null
-                    // Browsers may then keep the data when space is short. Not all of them have this.
-                    runCatching { window.navigator.asDynamic().storage.persist() }
+                    keepStorage()
                     app.replace("/g/${invite.group}")
                 }
             }
@@ -142,11 +148,11 @@ fun whoAreYou(group: Group, app: App, no: String, closed: () -> Unit, then: () -
 fun App.whoAreYou(group: Group, no: String, then: () -> Unit) = whoAreYou(group, this, no, {}, then)
 
 fun HTMLElement.groupScreen(app: App, group: Group, balances: Boolean) {
+    val currency = group.currency
     top(app, group.name, "") {
         if (group.currency != null) iconButton("\u270E", t("edit_group")) { app.open("/g/${group.id}/edit") }
-        if (group.shared && !group.lostAccess) button(t("share_group"), "plain") { share(group) }
+        if (!group.lostAccess && (group.shared || currency != null)) button(t("share_group"), "plain") { share(app, group) }
     }
-    val currency = group.currency
     add("div", "tabs") {
         setAttribute("role", "tablist")
         for ((isBalances, name, path) in listOf(Triple(false, "entries", ""), Triple(true, "balances", "/balances"))) {
@@ -160,6 +166,10 @@ fun HTMLElement.groupScreen(app: App, group: Group, balances: Boolean) {
             add("p", text = t("who_are_you_help"))
             button(t("who_are_you"), "main") { app.whoAreYou(group, t("cancel")) {} }
         }
+        if (!group.shared) add("div", "note") {
+            add("p", text = t("web_only_here"))
+            button(t("share_group"), "main") { share(app, group) }
+        }
         if (group.state.needsUpdate) add("p", "bad", t("needs_update"))
         if (group.state.incomplete.isNotEmpty()) add("p", "bad", t("incomplete", group.state.incomplete.size))
     }
@@ -168,13 +178,15 @@ fun HTMLElement.groupScreen(app: App, group: Group, balances: Boolean) {
         if (group.activeMembers.size > 1 && !balances) button("+  " + t("add_entry"), "add") { app.asMember(group) { app.open("/g/${group.id}/new") } }
     }
     add("main") {
-        val status = app.syncer.status.value[group.id]
-        add("p", "soft small", if (status == null) t("not_synced") else t("synced", displayTime(status.time), status.working.size, status.working.size + status.failed.size))
-        button(t("sync_now"), "plain") {
-            app.scope.launch { toast(t(if (app.syncer.sync(setOf(group.id))) "up_to_date" else "no_connection")) }
+        if (group.shared) {
+            val status = app.syncer.status.value[group.id]
+            add("p", "soft small", if (status == null) t("not_synced") else t("synced", displayTime(status.time), status.working.size, status.working.size + status.failed.size))
+            button(t("sync_now"), "plain") {
+                app.scope.launch { toast(t(if (app.syncer.sync(setOf(group.id))) "up_to_date" else "no_connection")) }
+            }
         }
         button(t("web_remove"), "plain bad") {
-            ask(null, t("web_remove_question"), t("web_remove")) {
+            ask(null, t(if (group.shared) "web_remove_question" else "web_remove_only_copy"), t("web_remove")) {
                 app.scope.launch { app.groups.remove(group.id); app.back("") }
             }
         }
@@ -183,7 +195,19 @@ fun HTMLElement.groupScreen(app: App, group: Group, balances: Boolean) {
     if (group.mustSayWho && app.later.add(group.id)) whoAreYou(group, app, t("later"), {}, {})
 }
 
-private fun share(group: Group) = dialog(t("share_group")) { close ->
+/** Starts sharing first if nobody else has the group yet. */
+private fun share(app: App, group: Group): Unit = if (group.shared) invite(group) else dialog(t("share_group")) { close ->
+    add("p", text = t("share_help"))
+    add("div", "end-buttons") {
+        button(t("cancel"), "plain") { close() }
+        button(t("start_sharing"), "main") {
+            close()
+            app.change(group.id, listOf(Change.SetRelays(DEFAULT_RELAYS))) { app.groups.all.value?.get(group.id)?.let(::invite) }
+        }
+    }
+}
+
+private fun invite(group: Group) = dialog(t("share_group")) { close ->
     add("p", text = t("invite_warning"))
     add("p", "soft small", t("web_storage"))
     val link = group.invite().link(INVITE_PAGE)
