@@ -82,9 +82,16 @@ tasks.register<Sync>("site") {
                 "Kotlin, kotlinx.coroutines, kotlinx.serialization, Material icons: Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0\n\n" +
                 libraries.joinToString("\n") { "== ${it.substringBeforeLast('/')}\n\n" + modules.get().file(it).asFile.readText() },
         )
+        fun MessageDigest.short() = digest().take(8).joinToString("") { "%02x".format(it) }
+        // Browsers keep files for a while. With its version in the address, a new page never gets an old style or script.
+        val home = destinationDir.resolve("index.html")
+        for (name in listOf("home.css", "home.js")) {
+            val version = MessageDigest.getInstance("SHA-256").apply { update(destinationDir.resolve(name).readBytes()) }.short()
+            home.writeText(home.readText().replace("\"$name\"", "\"$name?$version\""))
+        }
         val digest = MessageDigest.getInstance("SHA-256")
         folder.walk().filter { it.isFile }.sortedBy { it.path }.forEach { digest.update(it.readBytes()) }
         val worker = folder.resolve("sw.js")
-        worker.writeText(worker.readText().replace("VERSION", digest.digest().take(8).joinToString("") { "%02x".format(it) }))
+        worker.writeText(worker.readText().replace("VERSION", digest.short()))
     }
 }
