@@ -472,7 +472,7 @@ private fun Balances(group: Group, markPaid: (Payment) -> Unit, markAllPaid: () 
 private class GroupDraft(group: Group?, val from: NewGroup?) : ViewModel() {
     val start = when {
         group != null -> GroupForm.edit(group)
-        from != null -> GroupForm("", from.currency, from.members.map(::MemberForm), from.me)
+        from != null -> GroupForm.from(from)
         else -> GroupForm.new()
     }
     var form by mutableStateOf(start)

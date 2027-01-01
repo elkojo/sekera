@@ -28,10 +28,14 @@ class NewGroup(
 
 /** Spreadsheets and some apps write UTF-16, which starts with a mark. */
 fun decodeText(bytes: ByteArray): String {
-    fun startsWith(vararg mark: Int) = bytes.size >= mark.size && mark.withIndex().all { (i, b) -> bytes[i] == b.toByte() }
+    fun startsWith(first: Int, second: Int) = bytes.size >= 2 && bytes[0] == first.toByte() && bytes[1] == second.toByte()
+    fun utf16(high: Int) = CharArray(bytes.size / 2 - 1) { i ->
+        val at = 2 + 2 * i
+        ((bytes[at + high].toInt() and 0xFF shl 8) or (bytes[at + 1 - high].toInt() and 0xFF)).toChar()
+    }.concatToString()
     return when {
-        startsWith(0xFF, 0xFE) -> String(bytes, 2, bytes.size - 2, Charsets.UTF_16LE)
-        startsWith(0xFE, 0xFF) -> String(bytes, 2, bytes.size - 2, Charsets.UTF_16BE)
+        startsWith(0xFF, 0xFE) -> utf16(high = 1)
+        startsWith(0xFE, 0xFF) -> utf16(high = 0)
         else -> bytes.decodeToString()
     }
 }

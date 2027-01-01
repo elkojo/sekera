@@ -2,8 +2,11 @@ package io.github.elkojo.sekera.web
 
 import io.github.elkojo.sekera.Backup
 import io.github.elkojo.sekera.Group
+import io.github.elkojo.sekera.NewGroup
 import io.github.elkojo.sekera.currentTime
+import io.github.elkojo.sekera.decodeText
 import io.github.elkojo.sekera.localDay
+import io.github.elkojo.sekera.randomId
 import kotlinx.browser.document
 import kotlinx.browser.window
 import kotlinx.coroutines.CancellationException
@@ -18,6 +21,8 @@ import org.w3c.dom.url.URL
 import org.w3c.files.File
 import org.w3c.files.FilePropertyBag
 import org.w3c.files.get
+import sekera.core.exportCsv
+import sekera.core.importCsv
 import kotlin.js.Promise
 
 private const val MAX_FILE = 50_000_000
@@ -47,7 +52,7 @@ fun HTMLElement.backupScreen(app: App) {
             }
         }
         add("p", text = t("web_restore_help"))
-        button(t("restore_backup"), "wide") { chooseFile(app) }
+        button(t("restore_backup"), "wide") { chooseFile(app, ::read) }
     }
 }
 
@@ -57,7 +62,7 @@ fun updateFile(app: App, group: Group) = dialog(t("update_file")) { close ->
     val send = button(t("send_update_file"), "main wide") {}
     send.disabled = true
     add("p", text = t("web_open_update_help"))
-    button(t("web_open_update"), "wide") { close(); chooseFile(app) }
+    button(t("web_open_update"), "wide") { close(); chooseFile(app, ::read) }
     add("div", "end-buttons") { button(t("cancel"), "plain") { close() } }
     // Made before the tap, because browsers open their share window only right after one.
     app.scope.launch {
@@ -71,8 +76,8 @@ fun updateFile(app: App, group: Group) = dialog(t("update_file")) { close ->
 }
 
 /** Hands a file to the user: through the share window of the system if [share] is set and it takes such files, otherwise as a download. */
-private suspend fun give(content: ByteArray, name: String, share: Boolean, downloaded: String) {
-    val file = File(arrayOf(content), name, FilePropertyBag(type = "application/octet-stream"))
+private suspend fun give(content: ByteArray, name: String, share: Boolean, downloaded: String, type: String = "application/octet-stream") {
+    val file = File(arrayOf(content), name, FilePropertyBag(type = type))
     val navigator = window.navigator.asDynamic()
     val data = js("({})")
     data.files = arrayOf(file)
@@ -95,8 +100,23 @@ private suspend fun give(content: ByteArray, name: String, share: Boolean, downl
     toast(t(downloaded))
 }
 
-/** Lets the user choose a backup or an update file. Both work, no matter where they tapped. */
-private fun chooseFile(app: App) {
+/** The entries of a group for a spreadsheet. */
+fun exportTable(app: App, group: Group) {
+    val name = group.name.replace(Regex("[^\\p{L}\\p{N} ._-]"), "_").take(60) + ".csv"
+    app.scope.launch { give(group.state.exportCsv().encodeToByteArray(), name, share = appleDevice(), "web_downloaded", "text/csv") }
+}
+
+/** A table always becomes a new group. The user checks the names first. */
+fun chooseTable(app: App) = chooseFile(app) { _, content ->
+    val table = importCsv(decodeText(content), ::randomId)
+    if (table == null) toast(t("import_wrong")) else {
+        app.table = NewGroup.from(table)
+        app.open("/new?import")
+    }
+}
+
+/** Lets the user choose a file, and gives its content to [use]. */
+private fun chooseFile(app: App, use: suspend (App, ByteArray) -> Unit) {
     val chooser = document.createElement("input") as HTMLInputElement
     chooser.type = "file"
     chooser.hidden = true
@@ -105,22 +125,24 @@ private fun chooseFile(app: App) {
     chooser.onchange = {
         val file = chooser.files?.get(0)
         done()
-        if (file != null) app.scope.launch { read(app, file) }
+        if (file != null) app.scope.launch { contentOf(file)?.let { use(app, it) } ?: toast(t("file_unreadable")) }
     }
     document.body!!.appendChild(chooser) // some browsers forget it otherwise
     chooser.click()
 }
 
-private suspend fun read(app: App, file: File) {
-    val content = try {
-        if (file.size.toDouble() > MAX_FILE) null
-        else Int8Array(file.asDynamic().arrayBuffer().unsafeCast<Promise<ArrayBuffer>>().await()).unsafeCast<ByteArray>()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Throwable) {
-        null
-    }
-    if (content == null) return toast(t("file_unreadable"))
+/** Null if it cannot be read or is too large. */
+private suspend fun contentOf(file: File): ByteArray? = try {
+    if (file.size.toDouble() > MAX_FILE) null
+    else Int8Array(file.asDynamic().arrayBuffer().unsafeCast<Promise<ArrayBuffer>>().await()).unsafeCast<ByteArray>()
+} catch (e: CancellationException) {
+    throw e
+} catch (_: Throwable) {
+    null
+}
+
+/** Takes a backup or an update file. Both work, no matter where the user tapped. */
+private suspend fun read(app: App, content: ByteArray) {
     val text = content.decodeToString()
     if (Backup.isBackup(text)) return restore(app, content, "")
     val groups = app.groups.readUpdateFile(text)

@@ -27,9 +27,11 @@ class NewGroupTest {
 
     @Test
     fun tablesInAnyEncoding() {
-        for (charset in listOf(Charsets.UTF_8, Charsets.UTF_16LE, Charsets.UTF_16BE)) {
-            assertEquals("Oběd", decodeText("\uFEFFOběd".toByteArray(charset)).removePrefix("\uFEFF"))
-        }
+        val text = "Oběd 🪓"
+        val marked = "\uFEFF$text"
+        val big = marked.flatMap { listOf((it.code shr 8).toByte(), it.code.toByte()) }
+        val little = marked.flatMap { listOf(it.code.toByte(), (it.code shr 8).toByte()) }
+        for (bytes in listOf(marked.encodeToByteArray(), big.toByteArray(), little.toByteArray())) assertEquals(text, decodeText(bytes).removePrefix("\uFEFF"))
         assertEquals("", decodeText(ByteArray(0)))
     }
 }

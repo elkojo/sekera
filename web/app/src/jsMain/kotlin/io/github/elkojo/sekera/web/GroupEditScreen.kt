@@ -3,18 +3,20 @@ package io.github.elkojo.sekera.web
 import io.github.elkojo.sekera.Group
 import io.github.elkojo.sekera.GroupForm
 import io.github.elkojo.sekera.MemberForm
+import io.github.elkojo.sekera.NewGroup
 import io.github.elkojo.sekera.randomId
 import org.w3c.dom.HTMLButtonElement
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.HTMLInputElement
+import sekera.core.Change
 import sekera.core.Currency
 
-/** Name, currency and people of a group, or of a new one if [group] is null. The rules are in [GroupForm], which the Android app uses as well. */
-class GroupEditScreen(private val app: App, private val group: Group?, private val root: HTMLElement) {
-    private val start = if (group == null) GroupForm.new() else GroupForm.edit(group)
+/** Name, currency and people of a group, or of a new one if [group] is null, which can start with a [table] from a file. The rules are in [GroupForm], which the Android app uses as well. */
+class GroupEditScreen(private val app: App, private val group: Group?, private val root: HTMLElement, private val table: NewGroup? = null) {
+    private val start = if (group != null) GroupForm.edit(group) else if (table != null) GroupForm.from(table) else GroupForm.new()
     private var form = start
     private val parent = if (group == null) "" else "/g/${group.id}"
-    private val currencyFixed = group != null && GroupForm.isCurrencyFixed(group)
+    private val currencyFixed = table != null || group != null && GroupForm.isCurrencyFixed(group)
     private lateinit var saveButton: HTMLButtonElement
 
     init {
@@ -33,6 +35,10 @@ class GroupEditScreen(private val app: App, private val group: Group?, private v
         saveButton.disabled = !form.valid
         root.add("main") {
             if (group == null && iosBrowser()) add("p", "note", t("web_ios_new"))
+            if (table != null) {
+                add("p", text = Texts.plural("import_found", table.entries.size))
+                if (table.unreadable.isNotEmpty()) add("p", "bad", t("import_unreadable", table.unreadable.take(20).joinToString()))
+            }
             input(t("group_name"), form.name) { set { copy(name = it) } }.maxLength = GroupForm.MAX_NAME
             add("label", "field") {
                 add("span", text = t("group_currency"))
@@ -40,7 +46,7 @@ class GroupEditScreen(private val app: App, private val group: Group?, private v
                 select(t("group_currency"), codes.map { it to "$it  ${currencyName(it)}" }, form.currency.code) { set { copy(currency = Currency.of(it)!!) } }
                     .disabled = currencyFixed
             }
-            if (currencyFixed) add("p", "soft small", t("currency_fixed"))
+            if (currencyFixed && table == null) add("p", "soft small", t("currency_fixed"))
             add("h2", text = t("members"))
             add("p", "soft small", t("weight_help"))
             form.members.forEach { person(it) }
@@ -72,7 +78,8 @@ class GroupEditScreen(private val app: App, private val group: Group?, private v
         if (!form.valid) return
         if (group == null) {
             val id = randomId()
-            app.change(id, form.changes(start, null), form.user) {
+            app.change(id, form.changes(start, null) + table?.entries.orEmpty().map { Change.SetEntry(it) }, form.user) {
+                app.table = null
                 keepStorage()
                 app.unsaved = { false }
                 app.replace("/g/$id")

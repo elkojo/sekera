@@ -55,6 +55,7 @@ import io.github.elkojo.sekera.EntryForm
 import io.github.elkojo.sekera.EntryForm.Problem
 import io.github.elkojo.sekera.Group
 import io.github.elkojo.sekera.R
+import io.github.elkojo.sekera.RateException
 import io.github.elkojo.sekera.Rates
 import io.github.elkojo.sekera.Settings
 import kotlinx.coroutines.Job
@@ -65,9 +66,7 @@ import sekera.core.Kind
 import sekera.core.Member
 import sekera.core.SplitMode
 import sekera.core.formatAmount
-import java.io.IOException
 import java.time.Instant
-import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -124,9 +123,9 @@ private class FormHolder(private val start: EntryForm, private val group: Group,
         loading = true
         request = viewModelScope.launch {
             try {
-                val found = rates.get(form.currency, form.groupCurrency, LocalDate.parse(form.day))
+                val found = rates.get(form.currency, form.groupCurrency, form.day)
                 form = form.copy(rate = found.rate, charged = "", rateDate = found.date, rateSource = Rates.SOURCE)
-            } catch (_: IOException) {
+            } catch (_: RateException) {
                 // An automatic rate of another day must not pass for the right one.
                 form = form.withTypedRate(form.rate)
                 failed = true

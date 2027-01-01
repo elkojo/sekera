@@ -3,6 +3,7 @@ package io.github.elkojo.sekera.web
 import io.github.elkojo.sekera.EntryFilter
 import io.github.elkojo.sekera.Group
 import io.github.elkojo.sekera.Groups
+import io.github.elkojo.sekera.NewGroup
 import io.github.elkojo.sekera.News
 import io.github.elkojo.sekera.Syncer
 import kotlinx.browser.document
@@ -94,6 +95,9 @@ class App(val groups: Groups, val scope: CoroutineScope, var invite: String?) {
 
     /** Set by a form with something that would be lost. */
     var unsaved: () -> Boolean = { false }
+
+    /** What was read from a table, until it is saved as a group. */
+    var table: NewGroup? = null
 
     /** Groups where the user already said "Later". */
     val later = mutableSetOf<String>()
@@ -209,7 +213,7 @@ class App(val groups: Groups, val scope: CoroutineScope, var invite: String?) {
         when {
             path[0] == "join" -> { typing = true; root.joinScreen(this) }
             path[0] == "backup" -> { typing = true; root.backupScreen(this) }
-            path[0] == "new" -> { typing = true; GroupEditScreen(this, null, root) }
+            path[0] == "new" -> { typing = true; GroupEditScreen(this, null, root, table.takeIf { query == "import" }) }
             path[0] == "g" && group != null -> when (path.getOrNull(2)) {
                 "history" -> root.historyScreen(this, group, path.getOrElse(3) { "" })
                 "deleted" -> root.deletedScreen(this, group)

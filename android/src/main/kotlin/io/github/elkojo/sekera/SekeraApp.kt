@@ -22,7 +22,7 @@ class SekeraApp : Application() {
     val groups by lazy { Groups(Store(this), Dispatchers.IO) }
     val settings by lazy { Settings(this) }
     val syncer by lazy { Syncer(groups, scope, networks(this)) }
-    var rates = Rates()
+    var rates = Rates(::downloadText)
     val updates by lazy { Updates(this, settings) }
     val autoBackup by lazy { AutoBackup(this, settings, groups) }
 

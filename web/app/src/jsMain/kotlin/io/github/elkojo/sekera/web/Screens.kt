@@ -56,6 +56,7 @@ fun HTMLElement.listScreen(app: App, groups: Collection<Group>) {
     }
     add("main") {
         button(t("backup"), "wide") { app.open("/backup") }
+        button(t("import_csv"), "wide") { chooseTable(app) }
         add("label", "field") {
             add("span", text = t("language"))
             select(t("language"), listOf("" to t("theme_system")) + Texts.names, Texts.chosen) { Texts.chosen = it; app.draw() }
@@ -188,6 +189,7 @@ fun HTMLElement.groupScreen(app: App, group: Group, balances: Boolean) {
             }
             if (!group.lostAccess && currency != null) button(t("update_file"), "plain") { updateFile(app, group) }
         }
+        if (!balances && currency != null && group.state.entries.isNotEmpty()) button(t("export_csv"), "plain") { exportTable(app, group) }
         if (!balances && deletedEntries(group).isNotEmpty()) button(t("deleted_entries"), "plain") { app.open("/g/${group.id}/deleted") }
         button(t("web_remove"), "plain bad") {
             ask(null, t(if (group.shared) "web_remove_question" else "web_remove_only_copy"), t("web_remove")) {

@@ -3,6 +3,10 @@ package io.github.elkojo.sekera.web
 import io.github.elkojo.sekera.EntryForm
 import io.github.elkojo.sekera.EntryForm.Problem
 import io.github.elkojo.sekera.Group
+import io.github.elkojo.sekera.RateException
+import io.github.elkojo.sekera.Rates
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.HTMLInputElement
 import sekera.core.Change
@@ -28,6 +32,8 @@ class EntryScreen(private val app: App, private val group: Group, private val ro
     }
     private var form = start
     private var tried = false
+    private var request: Job? = null
+    private var rateFailed = false
     private val parent = "/g/${group.id}"
 
     // Somebody inactive stays visible in entries that already include them.
@@ -76,7 +82,12 @@ class EntryScreen(private val app: App, private val group: Group, private val ro
             input(t("date"), localText(form.time), "datetime-local") { text ->
                 // An emptied field gives no time. The old one stays.
                 val time = Date(text).getTime()
-                if (!time.isNaN()) set { copy(time = time.toLong()) }
+                if (!time.isNaN()) {
+                    val day = form.day
+                    set { copy(time = time.toLong()) }
+                    // A rate that somebody typed stays as it is.
+                    if (form.day != day && form.rateSource != EntryForm.MANUAL) fetchRate()
+                }
             }
             if (form.kind == Kind.REPAYMENT) {
                 people("from", form.payer) { setAndDraw { copy(payer = it) } }
@@ -104,7 +115,9 @@ class EntryScreen(private val app: App, private val group: Group, private val ro
             val recent = listOf(form.groupCurrency.code) + group.state.entries.values.sortedByDescending { it.time }.map { it.currency } + listOf("CZK", "EUR", "SAT", "USD", "PLN")
             val codes = (listOf(form.currency.code) + recent + Currency.all.map { it.code }.sorted()).distinct()
             select(t("currency"), codes.map { it to if (it == form.currency.code) it else "$it  ${currencyName(it)}" }, form.currency.code) { code ->
+                stopRequest()
                 setAndDraw { Currency.of(code)!!.let { copy(currency = it).withTypedRate(EntryForm.lastRate(group, it)) } }
+                fetchRate()
             }
         }
         calculated("soft") { if (form.isSum) "= " + display(form.total!!, form.currency) else null }
@@ -125,10 +138,63 @@ class EntryScreen(private val app: App, private val group: Group, private val ro
     private fun HTMLElement.rate() {
         lateinit var rate: HTMLInputElement
         lateinit var charged: HTMLInputElement
-        rate = input(t("rate", form.groupCurrency.code, form.currency.code), form.rate, mode = "decimal") { set { withTypedRate(it) }; charged.value = "" }
+        rate = input(t("rate", form.groupCurrency.code, form.currency.code), form.rate, mode = "decimal") { stopRequest(); set { withTypedRate(it) } }
         calculated("soft") { form.converted?.takeIf { form.charged.isBlank() }?.let { "= " + display(it, form.groupCurrency) } }
-        charged = input(t("charged", form.groupCurrency.code), form.charged, mode = "decimal") { set { withCharged(it) } }
+        charged = input(t("charged", form.groupCurrency.code), form.charged, mode = "decimal") { stopRequest(); set { withCharged(it) } }
+        // Only if it differs, because setting a value can move the cursor.
+        updates += {
+            if (rate.value != form.rate) rate.value = form.rate
+            if (charged.value != form.charged) charged.value = form.charged
+        }
         add("p", "soft small", t("charged_help"))
+        add("label", "switch") {
+            val box = input(null, "", "checkbox") {}
+            box.checked = automaticRates
+            box.onchange = {
+                automaticRates = box.checked
+                stopRequest()
+                set { this }
+                fetchRate()
+            }
+            add("span", text = t("automatic_rates"))
+        }
+        val state = add("p", "small")
+        state.setAttribute("aria-live", "polite")
+        val update = {
+            state.className = if (rateFailed) "small bad" else "small soft"
+            state.textContent = when {
+                !automaticRates -> t("automatic_rates_help")
+                request != null -> t("rate_loading")
+                rateFailed -> t("rate_failed")
+                form.rateSource == Rates.SOURCE -> t("rate_from", form.rateDate?.let { displayDate(Date("${it}T12:00").getTime().toLong()) }.orEmpty())
+                else -> t("rate_typed")
+            }
+        }
+        update()
+        updates += update
+    }
+
+    private fun stopRequest() {
+        request?.cancel()
+        request = null
+        rateFailed = false
+    }
+
+    private fun fetchRate() {
+        stopRequest()
+        if (!automaticRates || !form.isForeign) return
+        request = app.scope.launch {
+            val found = try {
+                rates.get(form.currency, form.groupCurrency, form.day)
+            } catch (_: RateException) {
+                null
+            }
+            request = null
+            rateFailed = found == null
+            // An automatic rate of another day must not pass for the right one.
+            set { if (found == null) withTypedRate(rate) else copy(rate = found.rate, charged = "", rateDate = found.date, rateSource = Rates.SOURCE) }
+        }
+        set { this }
     }
 
     private fun HTMLElement.people(title: String, chosen: String?, extra: Pair<String, () -> Unit>? = null, choose: (String) -> Unit) {

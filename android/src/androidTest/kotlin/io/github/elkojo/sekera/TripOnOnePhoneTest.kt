@@ -25,7 +25,6 @@ import org.junit.runner.RunWith
 import sekera.core.Change
 import sekera.core.Member
 import sekera.core.Part
-import java.io.IOException
 
 /** Tracks a short trip through the real interface. Expects a phone set to English. */
 @OptIn(ExperimentalTestApi::class)
@@ -43,7 +42,7 @@ class TripOnOnePhoneTest {
         app.settings.automaticRates = false
         app.rates = Rates {
             asked++
-            if (!online) throw IOException("offline")
+            if (!online) throw RateException("offline")
             """[{"date":"2026-12-30","base":"EUR","quote":"CZK","rate":24.511}]"""
         }
         ui.activityRule.scenario.recreate()
