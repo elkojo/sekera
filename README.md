@@ -25,7 +25,7 @@ Split shared expenses with friends: a trip, a flat, a party. Free and open sourc
 
 ## Use it in the browser
 
-Nothing to install, for iPhones, computers and everybody else: open the invite link that a friend sent you and choose "Continue in the browser". The web app is at [elkojo.github.io/sekera/app](https://elkojo.github.io/sekera/app/).
+Nothing to install, for iPhones, computers and everybody else: open the invite link that a friend sent you and choose "Continue in the browser". The web app is at [sekera.app/app](https://sekera.app/app/).
 
 - It can join groups, show entries and balances, add, change, delete and search entries, mark debts as paid, and edit a group and its people. Creating groups, the change history, backup and notifications exist only in the Android app for now.
 - It works offline. Changes by others arrive only while the page is open.
@@ -36,7 +36,7 @@ It is new, and was not tried on a real iPhone yet.
 
 ## Install on Android
 
-Návod v češtině: [docs/Instalace_R02.md](docs/Instalace_R02.md)
+Návod v češtině: [docs/Instalace_R03.md](docs/Instalace_R03.md)
 
 **With Zapstore:** install [Zapstore](https://zapstore.dev), search for Sekera and tap Install. Updates come the same way.
 

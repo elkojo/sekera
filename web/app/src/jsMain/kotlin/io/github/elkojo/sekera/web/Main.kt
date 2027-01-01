@@ -23,7 +23,7 @@ import sekera.core.Entry
 import sekera.sync.Invite
 
 /** The part of the address after this one shows the same page to everybody. Invites are made for it. */
-const val INVITE_PAGE = "https://elkojo.github.io/sekera/"
+const val INVITE_PAGE = "https://sekera.app/"
 
 fun main() {
     // Before anything else: the secret should not stay in the address or the history of the browser.

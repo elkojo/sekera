@@ -92,7 +92,7 @@ import sekera.sync.Invite
 import sekera.sync.isRelayAddress
 
 /** Explains Sekera to people who do not have it, and opens the app for those who do. */
-private const val INVITE_PAGE = "https://elkojo.github.io/sekera/"
+private const val INVITE_PAGE = "https://sekera.app/"
 
 private const val MAX_FILE = 20_000_000
 
